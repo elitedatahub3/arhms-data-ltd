@@ -1,6 +1,5 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { randomBytes } from 'crypto'
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs))
@@ -23,7 +22,12 @@ export function formatDate(date: string | Date): string {
 
 export function generateReferenceCode(): string {
     const timestamp = Date.now().toString(36).toUpperCase()
-    const random = randomBytes(6).toString('hex').toUpperCase()
+    // Web Crypto, not Node's 'crypto': this file is imported by nearly every
+    // client component (for cn()), and importing Node's crypto here bundled the
+    // whole crypto-browserify polyfill (~125 kB gzipped) into every page.
+    // getRandomValues is a CSPRNG in browsers and in Node 18+.
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(6))
+    const random = Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase()
     return `GHD-${timestamp}-${random}`
 }
 
