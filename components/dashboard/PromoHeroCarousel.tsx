@@ -143,46 +143,31 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
     )
     const n = slides.length
 
-    // The track holds [last, ...slides, first]. `pos` indexes the track, so the
-    // real slides live at 1..n. Sliding onto a clone at either end and then
-    // jumping (without animation) to its twin makes the loop seamless, so the
-    // last slide moves on to the first instead of rewinding past every slide.
-    const track = useMemo(() => (n > 1 ? [slides[n - 1], ...slides, slides[0]] : slides), [slides, n])
-    const [pos, setPos] = useState(n > 1 ? 1 : 0)
+    // Only three slides are ever mounted: previous, current and next, each its
+    // own small layer. iOS Safari dropped tiles (black areas) when the whole
+    // strip of slides was one wide translated layer.
+    //
+    // A move animates `shift` to -1 (next) or +1 (previous); when it ends the
+    // current index advances and shift snaps back to 0 with no transition,
+    // which looks identical, so the loop is seamless. `jump` lets a dot slide
+    // straight to any slide by standing it in as the neighbour.
+    const [current, setCurrent] = useState(0)
+    const [shift, setShift] = useState(0)
+    const [jump, setJump] = useState<number | null>(null)
     const [animate, setAnimate] = useState(true)
     const [dragDx, setDragDx] = useState(0)
     const moving = useRef(false)
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-    const current = n > 1 ? (pos - 1 + n) % n : 0
-    const posRef = useRef(pos)
-    posRef.current = pos
     const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-    // End of a slide move: unlock, and if we landed on a clone jump to its twin.
-    // Runs on transitionend, with a timer as backup because a hidden tab may
-    // never fire the event and the carousel would otherwise stay locked.
-    const settle = useCallback(() => {
-        if (settleTimer.current) { clearTimeout(settleTimer.current); settleTimer.current = null }
-        if (!moving.current) return
-        moving.current = false
-        const p = posRef.current
-        if (p >= n + 1) { setAnimate(false); setPos(1) }
-        else if (p <= 0) { setAnimate(false); setPos(n) }
-    }, [n])
-    const armSettle = useCallback(() => {
-        if (settleTimer.current) clearTimeout(settleTimer.current)
-        settleTimer.current = setTimeout(settle, 700)
-    }, [settle])
-    useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current) }, [])
+    const state = useRef({ current, shift, jump })
+    state.current = { current, shift, jump }
 
     useEffect(() => {
-        setAnimate(false)
-        setPos(n > 1 ? 1 : 0)
+        setCurrent(0); setShift(0); setJump(null)
         moving.current = false
     }, [n])
 
-    // Re-enable the transition a frame after an instant jump.
+    // Re-enable the transition a frame after an instant snap.
     useEffect(() => {
         if (animate) return
         let inner = 0
@@ -195,43 +180,54 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
         }
     }, [animate])
 
-    const go = useCallback((target: number) => {
+    // End of a move. Runs on transitionend, with a timer as backup because a
+    // hidden tab may never fire the event and the carousel would stay locked.
+    const settle = useCallback(() => {
+        if (settleTimer.current) { clearTimeout(settleTimer.current); settleTimer.current = null }
+        if (!moving.current) return
+        moving.current = false
+        const s = state.current
+        if (s.shift === 0) return
+        const nextIndex = s.jump ?? (s.current - s.shift + n) % n
+        setAnimate(false)
+        setCurrent(nextIndex)
+        setShift(0)
+        setJump(null)
+    }, [n])
+
+    // dir: +1 = forward (slides move left), -1 = back.
+    const move = useCallback((dir: 1 | -1, to: number | null = null) => {
         if (n <= 1 || moving.current) return
         moving.current = true
+        setJump(to)
         setAnimate(true)
-        setPos(target)
-        armSettle()
-    }, [n, armSettle])
+        setShift(-dir)
+        if (settleTimer.current) clearTimeout(settleTimer.current)
+        settleTimer.current = setTimeout(settle, 700)
+    }, [n, settle])
 
     const startTimer = useCallback(() => {
         if (timerRef.current) clearInterval(timerRef.current)
         if (n <= 1) return
-        timerRef.current = setInterval(() => {
-            if (moving.current) return
-            moving.current = true
-            setAnimate(true)
-            setPos((p) => p + 1)
-            armSettle()
-        }, AUTO_ADVANCE_MS)
-    }, [n, armSettle])
+        timerRef.current = setInterval(() => move(1), AUTO_ADVANCE_MS)
+    }, [n, move])
 
     useEffect(() => {
         startTimer()
         return () => {
             if (timerRef.current) clearInterval(timerRef.current)
+            if (settleTimer.current) clearTimeout(settleTimer.current)
         }
     }, [startTimer])
 
-    const onTransitionEnd = (e: React.TransitionEvent) => {
-        if (e.target !== e.currentTarget) return
-        settle()
+    const handleNav = (i: number) => {
+        if (i !== current) move(i > current ? 1 : -1, i)
+        startTimer()
     }
+    const prev = () => { move(-1); startTimer() }
+    const next = () => { move(1); startTimer() }
 
-    const handleNav = (i: number) => { go(i + 1); startTimer() }
-    const prev = () => { go(pos - 1); startTimer() }
-    const next = () => { go(pos + 1); startTimer() }
-
-    // Swipe on touch, drag with a mouse: the track follows the finger, and a
+    // Swipe on touch, drag with a mouse: the slides follow the finger, and a
     // move past 40px changes slide on release; anything shorter is a tap.
     const dragStart = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null)
     const dragged = useRef(false)
@@ -261,7 +257,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
         setDragDx(0)
         if (Math.abs(dx) > 40) {
             dragged.current = true
-            go(dx < 0 ? pos + 1 : pos - 1)
+            move(dx < 0 ? 1 : -1)
         }
         startTimer()
     }
@@ -276,9 +272,21 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
 
     if (n === 0) return null
 
+    // The dots move as soon as a slide starts moving, not when it lands.
+    const activeDot = shift === 0 ? current : (jump ?? (current - shift + n) % n)
+
+    const slots: { offset: number; index: number }[] =
+        n === 1
+            ? [{ offset: 0, index: 0 }]
+            : [
+                  { offset: -1, index: shift === 1 && jump !== null ? jump : (current - 1 + n) % n },
+                  { offset: 0, index: current },
+                  { offset: 1, index: shift === -1 && jump !== null ? jump : (current + 1) % n },
+              ]
+
     return (
         <div
-            className="relative w-full overflow-hidden rounded-3xl shadow-sm select-none touch-pan-y"
+            className="relative w-full h-52 sm:h-48 overflow-hidden rounded-3xl shadow-sm select-none touch-pan-y isolate [transform:translateZ(0)]"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
@@ -292,24 +300,24 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
             role="region"
             aria-roledescription="carousel"
         >
-            <div
-                className="flex h-52 sm:h-48"
-                style={{
-                    transform: `translateX(calc(${-pos * 100}% + ${dragDx}px))`,
-                    transition: animate && dragDx === 0 ? 'transform 500ms cubic-bezier(0.22, 0.61, 0.36, 1)' : 'none',
-                }}
-                onTransitionEnd={onTransitionEnd}
-            >
-                {track.map((slide, ti) => (
+            {slots.map(({ offset, index }) => {
+                const slide = slides[index]
+                const live = offset === 0
+                return (
                     <div
-                        key={`${slide.key}-${ti}`}
-                        className="relative h-full w-full shrink-0"
-                        aria-hidden={ti !== pos}
+                        key={offset}
+                        className="absolute inset-0 will-change-transform"
+                        style={{
+                            transform: `translate3d(calc(${(offset + shift) * 100}% + ${dragDx}px), 0, 0)`,
+                            transition: animate && dragDx === 0 ? 'transform 500ms cubic-bezier(0.22, 0.61, 0.36, 1)' : 'none',
+                        }}
+                        onTransitionEnd={live ? (e) => { if (e.target === e.currentTarget) settle() } : undefined}
+                        aria-hidden={!live}
                     >
                         <div className={cn('relative h-full w-full bg-gradient-to-br py-4 px-12 sm:py-6 sm:px-14 flex flex-col justify-between', slide.gradientClass)}>
-                            <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+                            <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_100%_0%,rgba(255,255,255,0.14),transparent_45%)]" />
 
-                            <div className={cn('relative z-10 flex items-start justify-between', slide.logo && 'pr-14 sm:pr-24')}>
+                            <div className="relative z-10 flex items-start justify-between">
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                                     <slide.badgeIcon className="w-3 h-3" />
                                     {slide.badgeLabel}
@@ -328,14 +336,14 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                                 </div>
                             )}
 
-                            <div className={cn('relative z-10 pb-7', slide.logo && 'pr-24 sm:pr-36')}>
+                            <div className={cn('relative z-10 pb-7', slide.logo && 'pr-20 sm:pr-28')}>
                                 <h3 className="text-base sm:text-xl font-black text-white tracking-tight mb-1">
                                     {slide.title}
                                 </h3>
                                 <p className="text-xs sm:text-sm text-white/85 font-medium leading-snug mb-2.5 max-w-md line-clamp-2">
                                     {slide.description}
                                 </p>
-                                <Link href={slide.href} draggable={false} tabIndex={ti === pos ? 0 : -1}>
+                                <Link href={slide.href} draggable={false} tabIndex={live ? 0 : -1}>
                                     <span className="inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-lg transition-transform hover:scale-[1.02] active:scale-95">
                                         {slide.ctaLabel}
                                     </span>
@@ -343,8 +351,8 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                             </div>
                         </div>
                     </div>
-                ))}
-            </div>
+                )
+            })}
 
             {slides.length > 1 && (
                 <>
@@ -352,7 +360,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Previous slide"
                         onClick={prev}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center backdrop-blur-sm transition"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -360,7 +368,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Next slide"
                         onClick={next}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center backdrop-blur-sm transition"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
                     >
                         <ChevronRight className="w-4 h-4" />
                     </button>
@@ -377,7 +385,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                             onClick={() => handleNav(i)}
                             className={cn(
                                 'h-1.5 rounded-full bg-white transition-all duration-300',
-                                i === current ? 'w-7 opacity-100' : 'w-1.5 opacity-40 hover:opacity-70'
+                                i === activeDot ? 'w-7 opacity-100' : 'w-1.5 opacity-40 hover:opacity-70'
                             )}
                         />
                     ))}
