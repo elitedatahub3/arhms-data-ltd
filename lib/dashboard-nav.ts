@@ -52,6 +52,8 @@ export const subShopNavItems: NavItem[] = [
     { href: '/dashboard/sub', label: 'Earnings & Withdraw', icon: Banknote },
     { href: '/dashboard/sub/pricing', label: 'Pricing', icon: Tag },
     { href: '/dashboard/sub/storefront-orders', label: 'Store Orders', icon: ClipboardList },
+    // Storefront bill margin. Paying a bill yourself is the shared /dashboard/utilities page.
+    { href: '/dashboard/sub/utilities', label: 'Bill Payments', icon: Receipt },
     // Shared with owners: /api/shop/bundle-pricing resolves the caller's own shop_profiles row.
     { href: '/dashboard/shop/bundles', label: 'Standard Bundles', icon: Wifi },
     { href: '/dashboard/sub/ussd', label: 'USSD Code', icon: Smartphone },

@@ -80,7 +80,7 @@ const userNavItems = [
 ]
 
 /**
- * A sub-agent's own dashboard/orders/AFA/Results-Checker/Bill-Payments pages
+ * A sub-agent's own dashboard/orders/AFA/Results-Checker pages
  * live under /dashboard/sub/* — separate implementations (own wallet debit,
  * upline-resolved pricing floor, owner-approved withdrawals) from the shared
  * customer pages `userNavItems` otherwise points at. Everything not listed
@@ -91,7 +91,6 @@ const userNavItems = [
 const SUB_AGENT_HREF_OVERRIDES: Record<string, string> = {
     '/dashboard/results-checker': '/dashboard/sub/rc',
     '/dashboard/afa-orders': '/dashboard/sub/afa',
-    '/dashboard/utilities': '/dashboard/sub/utilities',
     '/dashboard/my-orders': '/dashboard/sub/orders',
     '/dashboard/shop/sub-agents': '/dashboard/sub/sub-agents',
 }
