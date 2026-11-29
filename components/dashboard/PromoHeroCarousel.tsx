@@ -34,8 +34,9 @@ interface Slide {
     logo?: string
 }
 
-// Bill slides open the bill page with that biller already picked. Only on the
-// main dashboard (role is set): sub-agents' bill link is their pricing page.
+// Bill slides open the bill page with that biller already picked. Shown on
+// every dashboard, sub-agents' included: /dashboard/utilities is open to them
+// (their own sidebar "Utility Bills" link is their pricing page, not this one).
 const billSlide = (key: string, title: string, logo: string, gradientClass: string) => ({
     key: 'bill-' + key,
     badgeIcon: Receipt,
@@ -46,7 +47,7 @@ const billSlide = (key: string, title: string, logo: string, gradientClass: stri
     href: '/dashboard/utilities?service=' + key,
     gradientClass,
     logo,
-    show: (p: PromoHeroCarouselProps) => !!p.role,
+    show: () => true,
 })
 
 const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] = [
