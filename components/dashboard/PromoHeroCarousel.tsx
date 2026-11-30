@@ -30,35 +30,33 @@ interface Slide {
     description: string
     ctaLabel: string
     href: string
-    gradientClass: string
-    /** Colour of the soft light behind the right-hand tile. */
-    glow: string
+    /** Brand colours blended left to right into soft vertical bands. */
+    bands: string[]
     /** Brand logo shown in a white tile on the right instead of the badge icon. */
     logo?: string
 }
 
 // Bill slides open the bill page with that biller already picked. Shown on
 // every dashboard, sub-agents' included.
-const billSlide = (key: string, title: string, logo: string, gradientClass: string, glow: string) => ({
+const billSlide = (key: string, title: string, logo: string, bands: string[]) => ({
     key: 'bill-' + key,
     badgeIcon: Receipt,
-    badgeLabel: 'Utility Bills',
+    badgeLabel: 'Bills',
     title,
     description: 'Pay your ' + title + ' bill straight from your wallet.',
     ctaLabel: 'Pay Now',
     href: '/dashboard/utilities?service=' + key,
-    gradientClass,
-    glow,
+    bands,
     logo,
     show: () => true,
 })
 
 const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] = [
-    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', 'from-[#14246e] to-[#070d33]', 'rgba(245,179,1,0.45)'),
-    billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', 'from-[#0477b8] to-[#062a4f]', 'rgba(56,224,255,0.45)'),
-    billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', 'from-[#0a5cc2] to-[#04163a]', 'rgba(96,180,255,0.5)'),
-    billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', 'from-[#0e7a36] to-[#03200d]', 'rgba(170,240,60,0.4)'),
-    billSlide('startimes', 'StarTimes TV', '/images/utilities/startimes.png', 'from-[#0d3f73] to-[#050f22]', 'rgba(255,150,40,0.45)'),
+    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', ['#6b6a12', '#1f2a7a', '#4a2240', '#8a1212', '#2b2a6e', '#6b6a12']),
+    billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', ['#5f6f7e', '#24496e', '#7a8590', '#8c9196', '#24496e', '#5f6f7e']),
+    billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', ['#06234a', '#0a5cc2', '#072a5c', '#1272e0', '#0a3d82', '#06234a']),
+    billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', ['#3a0606', '#7a0a0a', '#5c0808', '#1a1006', '#0b4a1c', '#1f3a26']),
+    billSlide('startimes', 'StarTimes TV', '/images/utilities/startimes.png', ['#0e4470', '#7a5a12', '#0b0b0b', '#060606', '#7a5a12', '#0e4470']),
     {
         key: 'recruit',
         badgeIcon: UserPlus,
@@ -67,8 +65,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Recruit sellers under you and earn on every sale they make.',
         ctaLabel: 'Recruit Agents',
         href: '/dashboard/sub',
-        gradientClass: 'from-[#e8590c] to-[#7a1608]',
-        glow: 'rgba(255,200,80,0.45)',
+        bands: ['#7a1608', '#e8590c', '#9a2a0a', '#c2410c', '#5a1206'],
         show: (p) => p.role === 'agent' || p.role === 'dealer',
     },
     {
@@ -79,8 +76,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Dial *713*9939# from your registered number and pay your role price instantly.',
         ctaLabel: 'Sell on USSD',
         href: '/dashboard/upgrade',
-        gradientClass: 'from-[#6d3df0] to-[#25095e]',
-        glow: 'rgba(236,140,255,0.45)',
+        bands: ['#25095e', '#6d3df0', '#3b1290', '#9b4dea', '#25095e'],
         show: () => true,
     },
     {
@@ -91,8 +87,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'High-speed data packages at wholesale reseller rates.',
         ctaLabel: 'Buy Data',
         href: '/dashboard/data-packages',
-        gradientClass: 'from-[#059669] to-[#022c22]',
-        glow: 'rgba(110,255,190,0.4)',
+        bands: ['#7a6a0a', '#8a1212', '#0f2a5c', '#047857', '#022c22'],
         show: () => true,
     },
     {
@@ -103,8 +98,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'VTU airtime recharge for all networks with direct phone delivery.',
         ctaLabel: 'Buy Airtime',
         href: '/dashboard/airtime',
-        gradientClass: 'from-[#2457e6] to-[#0d1452]',
-        glow: 'rgba(120,200,255,0.45)',
+        bands: ['#0d1452', '#2457e6', '#13206e', '#3b82f6', '#0d1452'],
         show: () => true,
     },
     {
@@ -115,8 +109,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Purchase results checker vouchers instantly, delivered as codes.',
         ctaLabel: 'Buy Vouchers',
         href: '/dashboard/results-checker',
-        gradientClass: 'from-[#d6224f] to-[#4a0717]',
-        glow: 'rgba(255,170,190,0.4)',
+        bands: ['#4a0717', '#d6224f', '#6a0a22', '#b91c3c', '#3b0614'],
         show: () => true,
     },
     {
@@ -127,8 +120,7 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'See which MTN numbers are registered for data before you order — avoid delays.',
         ctaLabel: 'Check Numbers',
         href: '/dashboard/mtn-registration',
-        gradientClass: 'from-[#e0a106] to-[#7a3d03]',
-        glow: 'rgba(255,240,150,0.5)',
+        bands: ['#6a3a03', '#c98a06', '#7a4a05', '#d9a40a', '#5a2e03'],
         show: () => true,
     },
     {
@@ -139,11 +131,28 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Verified numbers get instant delivery on every order — no manual review delays.',
         ctaLabel: 'Verify Now',
         href: '/auth/verify-phone',
-        gradientClass: 'from-[#b91c3c] to-[#3b0614]',
-        glow: 'rgba(255,190,120,0.4)',
+        bands: ['#3b0614', '#b91c3c', '#4a0a1c', '#9f1239', '#3b0614'],
         show: (p) => !p.phoneVerified,
     },
 ]
+
+// Soft vertical bands, evenly spaced, as in the brand banners.
+const bandsBackground = (bands: string[]) =>
+    `linear-gradient(90deg, ${bands.map((c, i) => `${c} ${Math.round((i / (bands.length - 1)) * 100)}%`).join(', ')})`
+
+// Logos are fetched up front: only three slides are mounted, so without this a
+// logo would start downloading only as its slide came in, and on a slow network
+// the white tile showed empty.
+const LOGOS = ALL_SLIDES.flatMap((s) => (s.logo ? [s.logo] : []))
+let logosPreloaded = false
+function preloadLogos() {
+    if (logosPreloaded || typeof window === 'undefined') return
+    logosPreloaded = true
+    for (const src of LOGOS) {
+        const img = new Image()
+        img.src = src
+    }
+}
 
 const AUTO_ADVANCE_MS = 5000
 
@@ -172,6 +181,8 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
     const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
     const state = useRef({ current, shift, jump })
     state.current = { current, shift, jump }
+
+    useEffect(() => { preloadLogos() }, [])
 
     useEffect(() => {
         setCurrent(0); setShift(0); setJump(null)
@@ -295,9 +306,17 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                   { offset: 1, index: shift === -1 && jump !== null ? jump : (current + 1) % n },
               ]
 
+    // Key each layer by its slide, so a slide keeps its element (and its
+    // already-decoded logo) as it moves from neighbour to current. Swapping the
+    // src on a reused element flashed an empty white tile. A dot jump can put
+    // one slide in two slots; fall back to position keys for that one move.
+    const slotKeys = slots.map((s) => slides[s.index].key)
+    const keyBySlide = new Set(slotKeys).size === slotKeys.length
+
     return (
+        <div className="w-full">
         <div
-            className="group/carousel relative w-full h-52 sm:h-52 overflow-hidden rounded-3xl shadow-[0_12px_32px_-14px_rgba(15,23,42,0.55)] select-none touch-pan-y isolate [transform:translateZ(0)]"
+            className="group/carousel relative w-full h-48 sm:h-52 overflow-hidden rounded-3xl shadow-[0_10px_28px_-14px_rgba(15,23,42,0.6)] select-none touch-pan-y isolate [transform:translateZ(0)]"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
@@ -316,7 +335,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                 const live = offset === 0
                 return (
                     <div
-                        key={offset}
+                        key={keyBySlide ? slide.key : 'slot' + offset}
                         className="absolute inset-0 will-change-transform"
                         style={{
                             transform: `translate3d(calc(${(offset + shift) * 100}% + ${dragDx}px), 0, 0)`,
@@ -325,45 +344,40 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         onTransitionEnd={live ? (e) => { if (e.target === e.currentTarget) settle() } : undefined}
                         aria-hidden={!live}
                     >
-                        <div className={cn('relative h-full w-full overflow-hidden bg-gradient-to-br', slide.gradientClass)}>
-                            {/* Decoration: plain gradients and borders only. Blur and
-                                backdrop filters drop tiles on iOS inside moving layers. */}
-                            <div
-                                className="absolute pointer-events-none -right-20 sm:-right-24 top-1/2 -translate-y-1/2 w-72 h-72 sm:w-[26rem] sm:h-[26rem] rounded-full"
-                                style={{ background: `radial-gradient(circle, ${slide.glow} 0%, transparent 65%)` }}
-                            />
-                            <div className="absolute pointer-events-none right-[-3.5rem] sm:right-2 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full border border-white/15" />
-                            <div className="absolute pointer-events-none right-[-6.5rem] sm:right-[-3rem] top-1/2 -translate-y-1/2 w-80 h-80 rounded-full border border-white/[0.08]" />
-                            <div className="absolute pointer-events-none inset-0 opacity-[0.12] bg-[radial-gradient(rgba(255,255,255,0.9)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(115deg,black,transparent_45%)]" />
-                            <div className="absolute pointer-events-none inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+                        <div className="relative h-full w-full overflow-hidden" style={{ background: bandsBackground(slide.bands) }}>
+                            {/* Plain gradients only: blur and backdrop filters drop
+                                tiles on iOS inside moving layers. A light shade on the
+                                left keeps the white text readable on bright bands. */}
+                            <div className="absolute pointer-events-none inset-0 bg-gradient-to-r from-black/30 via-black/10 to-transparent" />
+                            <div className="absolute pointer-events-none inset-0 bg-gradient-to-b from-white/[0.06] to-black/20" />
 
-                            {/* Right-hand tile: the brand logo, or the slide's icon on glass. */}
+                            {/* Right-hand tile: the brand logo, or the slide's icon. */}
                             <div className="absolute z-10 right-5 sm:right-20 top-1/2 -translate-y-1/2">
                                 {slide.logo ? (
-                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-24 sm:h-24 rotate-[5deg] rounded-[1.25rem] sm:rounded-3xl bg-white p-2 ring-4 ring-white/20 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.6)] flex items-center justify-center">
+                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl bg-white p-1.5 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={slide.logo} alt="" draggable={false} className="w-full h-full object-contain" />
+                                        <img src={slide.logo} alt="" draggable={false} loading="eager" className="w-full h-full object-contain" />
                                     </div>
                                 ) : (
-                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-24 sm:h-24 rotate-[5deg] rounded-[1.25rem] sm:rounded-3xl bg-white/15 ring-1 ring-white/30 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.5)] flex items-center justify-center">
-                                        <slide.badgeIcon className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow" strokeWidth={1.75} />
+                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl bg-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center">
+                                        <slide.badgeIcon className="w-8 h-8 sm:w-9 sm:h-9" style={{ color: slide.bands[1] }} strokeWidth={2} />
                                     </div>
                                 )}
                             </div>
 
-                            <div className="relative z-10 h-full flex flex-col justify-center pl-5 pr-28 sm:pl-16 sm:pr-48 pb-5">
-                                <span className="self-start inline-flex items-center gap-1.5 rounded-full bg-white/15 ring-1 ring-white/25 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] text-white mb-2.5">
-                                    <slide.badgeIcon className="w-3 h-3" />
+                            <div className="relative z-10 h-full flex flex-col justify-center pl-5 pr-28 sm:pl-16 sm:pr-44">
+                                <span className="self-start inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white mb-3">
+                                    <slide.badgeIcon className="w-3.5 h-3.5" />
                                     {slide.badgeLabel}
                                 </span>
-                                <h3 className="text-xl sm:text-[1.7rem] leading-tight font-black text-white tracking-tight mb-1 drop-shadow-sm">
+                                <h3 className="text-lg sm:text-2xl leading-tight font-extrabold text-white tracking-tight mb-1">
                                     {slide.title}
                                 </h3>
-                                <p className="text-xs sm:text-sm text-white/80 font-medium leading-snug mb-3.5 max-w-md line-clamp-2">
+                                <p className="text-xs sm:text-sm text-white/85 leading-snug mb-4 max-w-md line-clamp-2">
                                     {slide.description}
                                 </p>
                                 <Link href={slide.href} draggable={false} tabIndex={live ? 0 : -1} className="self-start group/cta">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white pl-4 pr-3 py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.45)] transition-transform group-hover/cta:scale-[1.03] active:scale-95">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] transition-transform group-hover/cta:scale-[1.03] active:scale-95">
                                         {slide.ctaLabel}
                                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/cta:translate-x-0.5" />
                                     </span>
@@ -380,7 +394,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Previous slide"
                         onClick={prev}
-                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/15 ring-1 ring-white/25 hover:bg-white/30 text-white items-center justify-center transition opacity-70 group-hover/carousel:opacity-100"
+                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/25 hover:bg-black/45 text-white items-center justify-center transition"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -388,15 +402,17 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Next slide"
                         onClick={next}
-                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/15 ring-1 ring-white/25 hover:bg-white/30 text-white items-center justify-center transition opacity-70 group-hover/carousel:opacity-100"
+                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/25 hover:bg-black/45 text-white items-center justify-center transition"
                     >
                         <ChevronRight className="w-4 h-4" />
                     </button>
                 </>
             )}
 
+        </div>
+
             {slides.length > 1 && (
-                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-black/20 px-2 py-1">
+                <div className="mt-2.5 flex items-center justify-center gap-1.5">
                     {slides.map((slide, i) => (
                         <button
                             key={slide.key}
@@ -404,8 +420,10 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                             aria-label={`Show ${slide.title}`}
                             onClick={() => handleNav(i)}
                             className={cn(
-                                'h-1.5 rounded-full bg-white transition-all duration-300',
-                                i === activeDot ? 'w-5 opacity-100' : 'w-1.5 opacity-45 hover:opacity-75'
+                                'h-1.5 rounded-full transition-all duration-300',
+                                i === activeDot
+                                    ? 'w-5 bg-primary'
+                                    : 'w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-slate-600 dark:hover:bg-slate-500'
                             )}
                         />
                     ))}
