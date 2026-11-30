@@ -34,11 +34,15 @@ interface Slide {
     bands: string[]
     /** Brand logo shown in a white tile on the right instead of the badge icon. */
     logo?: string
+    /** For a logo drawn as a full square of colour (ECG): the tile takes that
+     *  colour and the logo fills it edge to edge, so the tile's rounded corners
+     *  trim the square instead of its hard corners showing inside a white tile. */
+    logoFill?: string
 }
 
 // Bill slides open the bill page with that biller already picked. Shown on
 // every dashboard, sub-agents' included.
-const billSlide = (key: string, title: string, logo: string, bands: string[]) => ({
+const billSlide = (key: string, title: string, logo: string, bands: string[], logoFill?: string) => ({
     key: 'bill-' + key,
     badgeIcon: Receipt,
     badgeLabel: 'Bills',
@@ -48,11 +52,12 @@ const billSlide = (key: string, title: string, logo: string, bands: string[]) =>
     href: '/dashboard/utilities?service=' + key,
     bands,
     logo,
+    logoFill,
     show: () => true,
 })
 
 const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] = [
-    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', ['#6b6a12', '#1f2a7a', '#4a2240', '#8a1212', '#2b2a6e', '#6b6a12']),
+    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', ['#6b6a12', '#1f2a7a', '#4a2240', '#8a1212', '#2b2a6e', '#6b6a12'], '#2e3192'),
     billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', ['#5f6f7e', '#24496e', '#7a8590', '#8c9196', '#24496e', '#5f6f7e']),
     billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', ['#06234a', '#0a5cc2', '#072a5c', '#1272e0', '#0a3d82', '#06234a']),
     billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', ['#3a0606', '#7a0a0a', '#5c0808', '#1a1006', '#0b4a1c', '#1f3a26']),
@@ -354,9 +359,22 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                             {/* Right-hand tile: the brand logo, or the slide's icon. */}
                             <div className="absolute z-10 right-5 sm:right-20 top-1/2 -translate-y-1/2">
                                 {slide.logo ? (
-                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl bg-white p-1.5 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center">
+                                    <div
+                                        className={cn(
+                                            'w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center',
+                                            slide.logoFill ? 'ring-2 ring-white/90' : 'bg-white p-1.5'
+                                        )}
+                                        style={slide.logoFill ? { backgroundColor: slide.logoFill } : undefined}
+                                    >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={slide.logo} alt="" draggable={false} loading="eager" className="w-full h-full object-contain" />
+                                        <img
+                                            src={slide.logo}
+                                            alt=""
+                                            draggable={false}
+                                            loading="eager"
+                                            // scale-110 crops the file's 1px light edge.
+                                            className={cn('w-full h-full', slide.logoFill ? 'object-cover scale-110' : 'object-contain')}
+                                        />
                                     </div>
                                 ) : (
                                     <div className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl bg-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center">
