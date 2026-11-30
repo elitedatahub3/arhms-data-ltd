@@ -13,6 +13,7 @@ import {
     Receipt,
     ChevronLeft,
     ChevronRight,
+    ArrowRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -30,14 +31,15 @@ interface Slide {
     ctaLabel: string
     href: string
     gradientClass: string
+    /** Colour of the soft light behind the right-hand tile. */
+    glow: string
     /** Brand logo shown in a white tile on the right instead of the badge icon. */
     logo?: string
 }
 
 // Bill slides open the bill page with that biller already picked. Shown on
-// every dashboard, sub-agents' included: /dashboard/utilities is open to them
-// (their own sidebar "Utility Bills" link is their pricing page, not this one).
-const billSlide = (key: string, title: string, logo: string, gradientClass: string) => ({
+// every dashboard, sub-agents' included.
+const billSlide = (key: string, title: string, logo: string, gradientClass: string, glow: string) => ({
     key: 'bill-' + key,
     badgeIcon: Receipt,
     badgeLabel: 'Utility Bills',
@@ -46,16 +48,17 @@ const billSlide = (key: string, title: string, logo: string, gradientClass: stri
     ctaLabel: 'Pay Now',
     href: '/dashboard/utilities?service=' + key,
     gradientClass,
+    glow,
     logo,
     show: () => true,
 })
 
 const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] = [
-    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', 'from-[#1e2a78] via-[#7a1a1a] to-[#8a7a12]'),
-    billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', 'from-sky-600 to-blue-900'),
-    billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', 'from-[#0a4f9e] to-[#06234a]'),
-    billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', 'from-[#7a0a0a] to-[#0b4a1c]'),
-    billSlide('startimes', 'StarTimes TV', '/images/utilities/startimes.png', 'from-[#0b3a66] via-slate-950 to-[#8a5a0a]'),
+    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', 'from-[#14246e] to-[#070d33]', 'rgba(245,179,1,0.45)'),
+    billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', 'from-[#0477b8] to-[#062a4f]', 'rgba(56,224,255,0.45)'),
+    billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', 'from-[#0a5cc2] to-[#04163a]', 'rgba(96,180,255,0.5)'),
+    billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', 'from-[#0e7a36] to-[#03200d]', 'rgba(170,240,60,0.4)'),
+    billSlide('startimes', 'StarTimes TV', '/images/utilities/startimes.png', 'from-[#0d3f73] to-[#050f22]', 'rgba(255,150,40,0.45)'),
     {
         key: 'recruit',
         badgeIcon: UserPlus,
@@ -64,7 +67,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Recruit sellers under you and earn on every sale they make.',
         ctaLabel: 'Recruit Agents',
         href: '/dashboard/sub',
-        gradientClass: 'from-orange-600 to-red-800',
+        gradientClass: 'from-[#e8590c] to-[#7a1608]',
+        glow: 'rgba(255,200,80,0.45)',
         show: (p) => p.role === 'agent' || p.role === 'dealer',
     },
     {
@@ -75,7 +79,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Dial *713*9939# from your registered number and pay your role price instantly.',
         ctaLabel: 'Sell on USSD',
         href: '/dashboard/upgrade',
-        gradientClass: 'from-violet-600 to-purple-900',
+        gradientClass: 'from-[#6d3df0] to-[#25095e]',
+        glow: 'rgba(236,140,255,0.45)',
         show: () => true,
     },
     {
@@ -86,7 +91,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'High-speed data packages at wholesale reseller rates.',
         ctaLabel: 'Buy Data',
         href: '/dashboard/data-packages',
-        gradientClass: 'from-emerald-700 to-green-900',
+        gradientClass: 'from-[#059669] to-[#022c22]',
+        glow: 'rgba(110,255,190,0.4)',
         show: () => true,
     },
     {
@@ -97,7 +103,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'VTU airtime recharge for all networks with direct phone delivery.',
         ctaLabel: 'Buy Airtime',
         href: '/dashboard/airtime',
-        gradientClass: 'from-blue-700 to-indigo-900',
+        gradientClass: 'from-[#2457e6] to-[#0d1452]',
+        glow: 'rgba(120,200,255,0.45)',
         show: () => true,
     },
     {
@@ -108,7 +115,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Purchase results checker vouchers instantly, delivered as codes.',
         ctaLabel: 'Buy Vouchers',
         href: '/dashboard/results-checker',
-        gradientClass: 'from-rose-700 to-red-950',
+        gradientClass: 'from-[#d6224f] to-[#4a0717]',
+        glow: 'rgba(255,170,190,0.4)',
         show: () => true,
     },
     {
@@ -119,7 +127,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'See which MTN numbers are registered for data before you order — avoid delays.',
         ctaLabel: 'Check Numbers',
         href: '/dashboard/mtn-registration',
-        gradientClass: 'from-yellow-600 to-amber-800',
+        gradientClass: 'from-[#e0a106] to-[#7a3d03]',
+        glow: 'rgba(255,240,150,0.5)',
         show: () => true,
     },
     {
@@ -130,7 +139,8 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
         description: 'Verified numbers get instant delivery on every order — no manual review delays.',
         ctaLabel: 'Verify Now',
         href: '/auth/verify-phone',
-        gradientClass: 'from-red-800 to-rose-950',
+        gradientClass: 'from-[#b91c3c] to-[#3b0614]',
+        glow: 'rgba(255,190,120,0.4)',
         show: (p) => !p.phoneVerified,
     },
 ]
@@ -287,7 +297,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
 
     return (
         <div
-            className="relative w-full h-52 sm:h-48 overflow-hidden rounded-3xl shadow-sm select-none touch-pan-y isolate [transform:translateZ(0)]"
+            className="group/carousel relative w-full h-52 sm:h-52 overflow-hidden rounded-3xl shadow-[0_12px_32px_-14px_rgba(15,23,42,0.55)] select-none touch-pan-y isolate [transform:translateZ(0)]"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
@@ -315,38 +325,47 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         onTransitionEnd={live ? (e) => { if (e.target === e.currentTarget) settle() } : undefined}
                         aria-hidden={!live}
                     >
-                        <div className={cn('relative h-full w-full bg-gradient-to-br py-4 px-12 sm:py-6 sm:px-14 flex flex-col justify-between', slide.gradientClass)}>
-                            <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_100%_0%,rgba(255,255,255,0.14),transparent_45%)]" />
+                        <div className={cn('relative h-full w-full overflow-hidden bg-gradient-to-br', slide.gradientClass)}>
+                            {/* Decoration: plain gradients and borders only. Blur and
+                                backdrop filters drop tiles on iOS inside moving layers. */}
+                            <div
+                                className="absolute pointer-events-none -right-20 sm:-right-24 top-1/2 -translate-y-1/2 w-72 h-72 sm:w-[26rem] sm:h-[26rem] rounded-full"
+                                style={{ background: `radial-gradient(circle, ${slide.glow} 0%, transparent 65%)` }}
+                            />
+                            <div className="absolute pointer-events-none right-[-3.5rem] sm:right-2 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full border border-white/15" />
+                            <div className="absolute pointer-events-none right-[-6.5rem] sm:right-[-3rem] top-1/2 -translate-y-1/2 w-80 h-80 rounded-full border border-white/[0.08]" />
+                            <div className="absolute pointer-events-none inset-0 opacity-[0.12] bg-[radial-gradient(rgba(255,255,255,0.9)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(115deg,black,transparent_45%)]" />
+                            <div className="absolute pointer-events-none inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
 
-                            <div className="relative z-10 flex items-start justify-between">
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
-                                    <slide.badgeIcon className="w-3 h-3" />
-                                    {slide.badgeLabel}
-                                </span>
-                                {!slide.logo && (
-                                    <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-                                        <slide.badgeIcon className="w-4 h-4 text-white" />
+                            {/* Right-hand tile: the brand logo, or the slide's icon on glass. */}
+                            <div className="absolute z-10 right-5 sm:right-20 top-1/2 -translate-y-1/2">
+                                {slide.logo ? (
+                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-24 sm:h-24 rotate-[5deg] rounded-[1.25rem] sm:rounded-3xl bg-white p-2 ring-4 ring-white/20 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.6)] flex items-center justify-center">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={slide.logo} alt="" draggable={false} className="w-full h-full object-contain" />
+                                    </div>
+                                ) : (
+                                    <div className="w-[4.5rem] h-[4.5rem] sm:w-24 sm:h-24 rotate-[5deg] rounded-[1.25rem] sm:rounded-3xl bg-white/15 ring-1 ring-white/30 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.5)] flex items-center justify-center">
+                                        <slide.badgeIcon className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow" strokeWidth={1.75} />
                                     </div>
                                 )}
                             </div>
 
-                            {slide.logo && (
-                                <div className="absolute right-12 sm:right-16 top-1/2 -translate-y-1/2 z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white p-1.5 shadow-lg overflow-hidden flex items-center justify-center">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={slide.logo} alt="" draggable={false} className="w-full h-full object-contain rounded-xl" />
-                                </div>
-                            )}
-
-                            <div className={cn('relative z-10 pb-7', slide.logo && 'pr-20 sm:pr-28')}>
-                                <h3 className="text-base sm:text-xl font-black text-white tracking-tight mb-1">
+                            <div className="relative z-10 h-full flex flex-col justify-center pl-5 pr-28 sm:pl-16 sm:pr-48 pb-5">
+                                <span className="self-start inline-flex items-center gap-1.5 rounded-full bg-white/15 ring-1 ring-white/25 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] text-white mb-2.5">
+                                    <slide.badgeIcon className="w-3 h-3" />
+                                    {slide.badgeLabel}
+                                </span>
+                                <h3 className="text-xl sm:text-[1.7rem] leading-tight font-black text-white tracking-tight mb-1 drop-shadow-sm">
                                     {slide.title}
                                 </h3>
-                                <p className="text-xs sm:text-sm text-white/85 font-medium leading-snug mb-2.5 max-w-md line-clamp-2">
+                                <p className="text-xs sm:text-sm text-white/80 font-medium leading-snug mb-3.5 max-w-md line-clamp-2">
                                     {slide.description}
                                 </p>
-                                <Link href={slide.href} draggable={false} tabIndex={live ? 0 : -1}>
-                                    <span className="inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-lg transition-transform hover:scale-[1.02] active:scale-95">
+                                <Link href={slide.href} draggable={false} tabIndex={live ? 0 : -1} className="self-start group/cta">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white pl-4 pr-3 py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.45)] transition-transform group-hover/cta:scale-[1.03] active:scale-95">
                                         {slide.ctaLabel}
+                                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/cta:translate-x-0.5" />
                                     </span>
                                 </Link>
                             </div>
@@ -361,7 +380,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Previous slide"
                         onClick={prev}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
+                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/15 ring-1 ring-white/25 hover:bg-white/30 text-white items-center justify-center transition opacity-70 group-hover/carousel:opacity-100"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -369,7 +388,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                         type="button"
                         aria-label="Next slide"
                         onClick={next}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
+                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/15 ring-1 ring-white/25 hover:bg-white/30 text-white items-center justify-center transition opacity-70 group-hover/carousel:opacity-100"
                     >
                         <ChevronRight className="w-4 h-4" />
                     </button>
@@ -377,7 +396,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
             )}
 
             {slides.length > 1 && (
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-black/20 px-2 py-1">
                     {slides.map((slide, i) => (
                         <button
                             key={slide.key}
@@ -386,7 +405,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                             onClick={() => handleNav(i)}
                             className={cn(
                                 'h-1.5 rounded-full bg-white transition-all duration-300',
-                                i === activeDot ? 'w-7 opacity-100' : 'w-1.5 opacity-40 hover:opacity-70'
+                                i === activeDot ? 'w-5 opacity-100' : 'w-1.5 opacity-45 hover:opacity-75'
                             )}
                         />
                     ))}
