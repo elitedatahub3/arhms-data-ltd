@@ -16,6 +16,7 @@ import {
     ArrowRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CAROUSEL_LOGOS } from './carousel-logos'
 
 interface PromoHeroCarouselProps {
     role?: string | null
@@ -57,11 +58,11 @@ const billSlide = (key: string, title: string, logo: string, bands: string[], lo
 })
 
 const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] = [
-    billSlide('ecg', 'ECG Prepaid', '/images/utilities/ecg.png', ['#6b6a12', '#1f2a7a', '#4a2240', '#8a1212', '#2b2a6e', '#6b6a12'], '#2e3192'),
-    billSlide('ghanawater', 'Ghana Water', '/images/utilities/ghanawater.png', ['#5f6f7e', '#24496e', '#7a8590', '#8c9196', '#24496e', '#5f6f7e']),
-    billSlide('dstv', 'DSTV', '/images/utilities/dstv.png', ['#06234a', '#0a5cc2', '#072a5c', '#1272e0', '#0a3d82', '#06234a']),
-    billSlide('gotv', 'GOtv', '/images/utilities/gotv.png', ['#3a0606', '#7a0a0a', '#5c0808', '#1a1006', '#0b4a1c', '#1f3a26']),
-    billSlide('startimes', 'StarTimes TV', '/images/utilities/startimes.png', ['#0e4470', '#7a5a12', '#0b0b0b', '#060606', '#7a5a12', '#0e4470']),
+    billSlide('ecg', 'ECG Prepaid', CAROUSEL_LOGOS.ecg, ['#6b6a12', '#1f2a7a', '#4a2240', '#8a1212', '#2b2a6e', '#6b6a12'], '#2e3192'),
+    billSlide('ghanawater', 'Ghana Water', CAROUSEL_LOGOS.ghanawater, ['#5f6f7e', '#24496e', '#7a8590', '#8c9196', '#24496e', '#5f6f7e']),
+    billSlide('dstv', 'DSTV', CAROUSEL_LOGOS.dstv, ['#06234a', '#0a5cc2', '#072a5c', '#1272e0', '#0a3d82', '#06234a']),
+    billSlide('gotv', 'GOtv', CAROUSEL_LOGOS.gotv, ['#3a0606', '#7a0a0a', '#5c0808', '#1a1006', '#0b4a1c', '#1f3a26']),
+    billSlide('startimes', 'StarTimes TV', CAROUSEL_LOGOS.startimes, ['#0e4470', '#7a5a12', '#0b0b0b', '#060606', '#7a5a12', '#0e4470']),
     {
         key: 'recruit',
         badgeIcon: UserPlus,
@@ -145,9 +146,9 @@ const ALL_SLIDES: (Slide & { show: (p: PromoHeroCarouselProps) => boolean })[] =
 const bandsBackground = (bands: string[]) =>
     `linear-gradient(90deg, ${bands.map((c, i) => `${c} ${Math.round((i / (bands.length - 1)) * 100)}%`).join(', ')})`
 
-// Logos are fetched up front: only three slides are mounted, so without this a
-// logo would start downloading only as its slide came in, and on a slow network
-// the white tile showed empty.
+// Logos are inlined (carousel-logos.ts), so none waits on the network. They are
+// still decoded up front: only three slides are mounted, and decoding as a slide
+// came in could leave its tile blank for a frame.
 const LOGOS = ALL_SLIDES.flatMap((s) => (s.logo ? [s.logo] : []))
 let logosPreloaded = false
 function preloadLogos() {
