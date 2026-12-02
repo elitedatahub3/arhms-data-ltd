@@ -116,6 +116,23 @@ function shapeSuccess(charge: PaystackChargeResult): MomoChargeResult {
     }
 }
 
+/**
+ * Paystack's own outage reply is `{ status: false, type: 'api_error', message:
+ * 'An error occurred', meta: { nextStep: 'Try again later' } }`. Shown as-is it
+ * tells a buyer nothing, so they hammer Pay (7 times in 4 minutes on 2026-12-02)
+ * believing their number or the shop is broken. It is a refusal before any
+ * charge exists, so we can say plainly that nothing was taken.
+ */
+const PAYSTACK_OUTAGE_MESSAGE =
+    'Mobile Money payments are having a temporary problem at our payment provider. ' +
+    'No money was taken. Please try again in a few minutes.'
+
+function isPaystackOutage(charge: PaystackChargeResult): boolean {
+    const raw = charge.raw as { type?: unknown } | null
+    if (raw && typeof raw === 'object' && raw.type === 'api_error') return true
+    return /^\s*an error occurred\.?\s*$/i.test(charge.message || '')
+}
+
 function shapeFailure(
     charge: PaystackChargeResult,
     fallbackMessage: string
@@ -126,8 +143,13 @@ function shapeFailure(
         // A refusal Paystack actually articulated (`raw` present) is a real decline.
         // A thrown fetch (`raw === null`) never reached a verdict.
         safeToMarkFailed: charge.raw !== null,
-        httpStatus: 502,
-        body: { error: charge.message || fallbackMessage },
+        // 503 for an outage: the client and logs read it as retryable, not a decline.
+        httpStatus: isPaystackOutage(charge) ? 503 : 502,
+        body: {
+            error: isPaystackOutage(charge)
+                ? PAYSTACK_OUTAGE_MESSAGE
+                : (charge.message || fallbackMessage),
+        },
     }
 }
 
