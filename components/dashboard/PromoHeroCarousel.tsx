@@ -358,13 +358,26 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
 
                             {/* Right-hand tile: the brand logo, or the slide's icon. */}
                             <div className="absolute z-10 right-5 sm:right-20 top-1/2 -translate-y-1/2">
-                                {slide.logo ? (
+                                {slide.logo && slide.logoFill ? (
+                                    // Drawn as the tile's own background, not a scaled <img>:
+                                    // a transformed image inside a rounded, clipped tile in a
+                                    // moving layer did not paint on phones (WebKit), leaving
+                                    // a plain navy square. 112% crops the file's light edge.
                                     <div
-                                        className={cn(
-                                            'w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center',
-                                            slide.logoFill ? 'ring-2 ring-white/90' : 'bg-white p-1.5'
-                                        )}
-                                        style={slide.logoFill ? { backgroundColor: slide.logoFill } : undefined}
+                                        role="img"
+                                        aria-hidden
+                                        className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl ring-2 ring-white/90 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)]"
+                                        style={{
+                                            backgroundColor: slide.logoFill,
+                                            backgroundImage: `url(${slide.logo})`,
+                                            backgroundSize: '112%',
+                                            backgroundPosition: 'center',
+                                            backgroundRepeat: 'no-repeat',
+                                        }}
+                                    />
+                                ) : slide.logo ? (
+                                    <div
+                                        className="w-[4.5rem] h-[4.5rem] sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-white p-1.5 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center"
                                     >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
@@ -372,8 +385,7 @@ export function PromoHeroCarousel({ role, phoneVerified }: PromoHeroCarouselProp
                                             alt=""
                                             draggable={false}
                                             loading="eager"
-                                            // scale-110 crops the file's 1px light edge.
-                                            className={cn('w-full h-full', slide.logoFill ? 'object-cover scale-110' : 'object-contain')}
+                                            className="w-full h-full object-contain"
                                         />
                                     </div>
                                 ) : (
