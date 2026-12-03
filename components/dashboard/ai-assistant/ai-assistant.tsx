@@ -381,18 +381,18 @@ export function AiAssistant() {
                     aria-label="Ask ARHMS"
                     className={cn(
                         // z-30: under the bottom nav's pop-up menu (z-40), which can open over this spot.
-                        'group fixed z-30 rounded-full bg-gradient-to-r from-orange-400 via-pink-500 to-violet-600 p-[2px] transition hover:scale-105 active:scale-95',
-                        'shadow-[0_0_14px_rgba(236,72,153,0.35)] dark:shadow-[0_0_18px_rgba(168,85,247,0.45)]',
-                        'ask-arhms',
+                        'ask-arhms fixed z-30 rounded-full transition hover:scale-105 active:scale-95',
                         'right-4 bottom-[calc(7rem+env(safe-area-inset-bottom))]',
                         'md:right-6 md:bottom-6',
                     )}
                 >
-                    <span aria-hidden className="ask-arhms-ring" />
-                    <span className="relative flex items-center gap-2 overflow-hidden rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-gray-900 dark:bg-zinc-950 dark:text-white">
-                        <span aria-hidden className="ask-arhms-sheen" />
-                        <Sparkles className="ask-arhms-spark h-4 w-4 text-violet-600 dark:text-white" />
-                        Ask ARHMS
+                    <span className="ask-arhms-flip relative block rounded-full bg-gradient-to-r from-orange-400 via-pink-500 to-violet-600 p-[2px] shadow-[0_0_14px_rgba(236,72,153,0.35)] dark:shadow-[0_0_18px_rgba(168,85,247,0.45)]">
+                        <span aria-hidden className="ask-arhms-ring" />
+                        <span className="relative flex items-center gap-2 overflow-hidden rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-gray-900 dark:bg-zinc-950 dark:text-white">
+                            <span aria-hidden className="ask-arhms-sheen" />
+                            <Sparkles className="ask-arhms-spark h-4 w-4 text-violet-600 dark:text-white" />
+                            Ask ARHMS
+                        </span>
                     </span>
                 </button>
             </Dialog.Trigger>

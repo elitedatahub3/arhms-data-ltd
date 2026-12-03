@@ -562,17 +562,16 @@
   }
 
 /* "Ask ARHMS" button. The ring's colours drift round the pill all the time; every
-   6s it wiggles, a light sweeps across it and the sparkle twinkles, in that order.
-   Only transform/rotate/opacity move, so it stays cheap on phones. The wiggle uses
-   the standalone `rotate` property so hover/press `transform: scale()` still works. */
-@keyframes ask-shake {
-  0%, 15%, 100% { rotate: 0deg; }
-  2%  { rotate: -5deg; }
-  4%  { rotate: 5deg; }
-  6%  { rotate: -4deg; }
-  8%  { rotate: 3deg; }
-  10% { rotate: -2deg; }
-  12% { rotate: 1deg; }
+   6s it flips over, a light sweeps across it and the sparkle twinkles, in that order.
+   Only transforms move, so it stays cheap on phones. The flip is on an inner span:
+   the button itself never moves, so it can always be tapped. */
+@keyframes ask-flip {
+  0%     { transform: rotateX(0deg); animation-timing-function: ease-in; }
+  /* Edge-on and invisible: jump to the far side so the text never shows upside down. */
+  5%     { transform: rotateX(90deg); animation-timing-function: step-end; }
+  5.01%  { transform: rotateX(-90deg); animation-timing-function: ease-out; }
+  11%    { transform: rotateX(14deg); animation-timing-function: ease-in-out; }
+  14%, 100% { transform: rotateX(0deg); }
 }
 @keyframes ask-ring {
   to { transform: translate(-50%, -50%) rotate(360deg); }
@@ -586,7 +585,8 @@
   23% { transform: scale(1.35) rotate(20deg); }
 }
 
-.ask-arhms { animation: ask-shake 6s ease-in-out 2s infinite; }
+.ask-arhms { perspective: 400px; }
+.ask-arhms-flip { animation: ask-flip 6s 2s infinite; }
 
 .ask-arhms-ring {
   position: absolute;
@@ -623,9 +623,9 @@
 .ask-arhms-spark { animation: ask-twinkle 6s ease-in-out 2s infinite; }
 
 /* Hold still to be tapped, and stop entirely behind the open chat. */
-.ask-arhms:hover,
-.ask-arhms:focus-visible,
-.ask-arhms[data-state="open"],
+.ask-arhms:hover .ask-arhms-flip,
+.ask-arhms:focus-visible .ask-arhms-flip,
+.ask-arhms[data-state="open"] .ask-arhms-flip,
 .ask-arhms[data-state="open"] .ask-arhms-ring::before,
 .ask-arhms[data-state="open"] .ask-arhms-sheen,
 .ask-arhms[data-state="open"] .ask-arhms-spark {
