@@ -561,6 +561,77 @@
     animation-delay: 0.5s;
   }
 
+/* "Ask ARHMS" button. The ring's colours drift round the pill all the time; every
+   6s it wiggles, a light sweeps across it and the sparkle twinkles, in that order.
+   Only transform/rotate/opacity move, so it stays cheap on phones. The wiggle uses
+   the standalone `rotate` property so hover/press `transform: scale()` still works. */
+@keyframes ask-shake {
+  0%, 15%, 100% { rotate: 0deg; }
+  2%  { rotate: -5deg; }
+  4%  { rotate: 5deg; }
+  6%  { rotate: -4deg; }
+  8%  { rotate: 3deg; }
+  10% { rotate: -2deg; }
+  12% { rotate: 1deg; }
+}
+@keyframes ask-ring {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@keyframes ask-sheen {
+  0%, 11%   { transform: translateX(-100%) skewX(-18deg); }
+  27%, 100% { transform: translateX(300%) skewX(-18deg); }
+}
+@keyframes ask-twinkle {
+  0%, 14%, 34%, 100% { transform: scale(1) rotate(0deg); }
+  23% { transform: scale(1.35) rotate(20deg); }
+}
+
+.ask-arhms { animation: ask-shake 6s ease-in-out 2s infinite; }
+
+.ask-arhms-ring {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  isolation: isolate; /* Safari: keeps the spinning child clipped to the pill */
+}
+.ask-arhms-ring::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  background: conic-gradient(#fb923c, #ec4899, #7c3aed, #ec4899, #fb923c);
+  transform: translate(-50%, -50%);
+  animation: ask-ring 6s linear infinite;
+}
+
+.ask-arhms-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(217, 70, 239, 0.28), transparent);
+  transform: translateX(-100%) skewX(-18deg);
+  animation: ask-sheen 6s ease-in-out 2s infinite;
+}
+.dark .ask-arhms-sheen {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+
+.ask-arhms-spark { animation: ask-twinkle 6s ease-in-out 2s infinite; }
+
+/* Hold still to be tapped, and stop entirely behind the open chat. */
+.ask-arhms:hover,
+.ask-arhms:focus-visible,
+.ask-arhms[data-state="open"],
+.ask-arhms[data-state="open"] .ask-arhms-ring::before,
+.ask-arhms[data-state="open"] .ask-arhms-sheen,
+.ask-arhms[data-state="open"] .ask-arhms-spark {
+  animation: none;
+}
+
 @layer utilities {
   .text-balance {
     overflow-wrap: break-word;
