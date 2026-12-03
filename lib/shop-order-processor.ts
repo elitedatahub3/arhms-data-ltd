@@ -469,6 +469,10 @@ async function settleShopOrder(
                 // to travel to triggerShopFulfillment below.
                 airtimeOrderId = mirroredAirtime?.id ?? null
             }
+
+            // Keep the owner's Customer SMS list up to date. Never throws.
+            const { addBuyerToShopContacts } = await import('@/lib/sms/shop-contacts')
+            await addBuyerToShopContacts(db, shopProfile?.owner_id, metadata.guest_phone)
         }
 
         // 4. Process Valid Order — Profit Credit, Fulfillment

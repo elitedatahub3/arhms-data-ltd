@@ -368,7 +368,7 @@ export function SmsContacts({
             <Card>
                 <CardHeader>
                     <CardTitle className="text-base">Add customers</CardTitle>
-                    <CardDescription>Duplicates are merged automatically, so it is safe to import the same list twice.</CardDescription>
+                    <CardDescription>{hasShop ? 'New buyers from your shop are added automatically. ' : ''}Duplicates are merged, so it is safe to import the same list twice.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-2 grid-cols-2 sm:grid-cols-4">
                     <Button variant="outline" className="h-auto flex-col gap-1 py-3" onClick={importFromOrders} disabled={!hasShop || importing}>
