@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { InstantLogo } from '@/components/InstantLogo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -68,13 +68,7 @@ export default function ResetPasswordPage() {
                     <Link href="/" className="inline-flex flex-col items-center">
                         <div className="relative w-20 h-20 sm:w-24 sm:h-24 mb-3">
                             <div className="relative w-full h-full rounded-2xl overflow-hidden bg-white shadow-[0_10px_40px_-10px_rgba(212,175,55,0.35)]">
-                                <Image
-                                    src="/arhms-logo.png"
-                                    alt="ARHMS TECHNOLOGIES"
-                                    fill
-                                    className="object-contain"
-                                    priority
-                                />
+                                <InstantLogo />
                             </div>
                         </div>
                         <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight drop-shadow-lg">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { InstantLogo } from '@/components/InstantLogo'
 import { cn } from '@/lib/utils'
 import {
     CheckCircle2,
@@ -175,7 +175,7 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl }: { guestUrl: string; 
                 {/* Logo */}
                 <div className="w-[88px] h-[88px] rounded-full overflow-hidden flex items-center justify-center" style={{ backgroundColor: '#fff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15), 0 20px 60px rgba(0,0,0,0.35)' }}>
                     <div className="relative w-16 h-16">
-                        <Image src="/arhms-logo.png" alt="ARHMS Logo" fill className="object-contain" priority />
+                        <InstantLogo alt="ARHMS Logo" />
                     </div>
                 </div>
 

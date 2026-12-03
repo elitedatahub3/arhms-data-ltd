@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { InstantLogo } from '@/components/InstantLogo'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
@@ -125,7 +125,7 @@ export function ResultCheckerLanding({
                     <a href="#" className="flex items-center gap-2 min-w-0">
                         <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-md flex-shrink-0">
                             <div className="relative w-7 h-7 sm:w-8 sm:h-8">
-                                <Image src="/arhms-logo.png" alt="ARHMS Logo" fill className="object-contain" priority />
+                                <InstantLogo alt="ARHMS Logo" />
                             </div>
                         </div>
                         <span className="font-black text-sm sm:text-base lg:text-lg tracking-tight truncate" style={{ color: isDark ? '#ffffff' : '#111111' }}>
@@ -181,7 +181,7 @@ export function ResultCheckerLanding({
                     {/* Logo */}
                     <div className="w-[88px] h-[88px] rounded-full overflow-hidden flex items-center justify-center" style={{ backgroundColor: '#fff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15), 0 20px 60px rgba(0,0,0,0.35)' }}>
                         <div className="relative w-16 h-16">
-                            <Image src="/arhms-logo.png" alt="ARHMS Logo" fill className="object-contain" priority />
+                            <InstantLogo alt="ARHMS Logo" />
                         </div>
                     </div>
 
@@ -305,7 +305,7 @@ export function ResultCheckerLanding({
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-md">
                             <div className="relative w-7 h-7">
-                                <Image src="/arhms-logo.png" alt="ARHMS Logo" fill className="object-contain" />
+                                <InstantLogo alt="ARHMS Logo" />
                             </div>
                         </div>
                         <span className="font-black text-sm tracking-tight text-[#111111] dark:text-white">ARHMS <span style={{ color: BRAND_BLUE }}>TECHNOLOGIES</span></span>

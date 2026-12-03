@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { InstantLogo } from '@/components/InstantLogo'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
 import { Button } from '@/components/ui/button'
@@ -114,13 +114,7 @@ export default function CompleteProfilePage() {
                     <Link href="/" className="inline-flex flex-col items-center group">
                         <div className="relative w-20 h-20 mb-6">
                             <div className="relative w-full h-full rounded-3xl overflow-hidden bg-white shadow-[0_10px_40px_-10px_rgba(212,175,55,0.35)]">
-                                <Image
-                                    src="/arhms-logo.png"
-                                    alt="ARHMS TECHNOLOGIES"
-                                    fill
-                                    className="object-contain"
-                                    priority
-                                />
+                                <InstantLogo />
                             </div>
                         </div>
                         <h1 className="text-3xl font-black text-foreground tracking-tighter uppercase">

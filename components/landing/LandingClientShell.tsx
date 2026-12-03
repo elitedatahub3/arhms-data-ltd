@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { InstantLogo } from '@/components/InstantLogo'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -131,7 +131,7 @@ export function LandingClientShell({
                     <a href="#" className="flex items-center gap-2 min-w-0">
                         <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-md flex-shrink-0">
                             <div className="relative w-7 h-7 sm:w-8 sm:h-8">
-                                <Image src="/arhms-logo.png" alt="ARHMS Logo" fill className="object-contain" priority />
+                                <InstantLogo alt="ARHMS Logo" />
                             </div>
                         </div>
                         <span className="font-black text-sm sm:text-base lg:text-lg tracking-tight truncate text-[#111111] dark:text-white">
