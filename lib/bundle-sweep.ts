@@ -31,6 +31,9 @@ const RESCUE_WINDOW_HOURS = 24
 // shared with live traffic, so its sweep stays well under both.
 const DATAGOD_STATUS_PER_RUN = 15
 const DATAGOD_SENDS_PER_RUN = 5
+// cron-job.org gives up at 30s and disables a job that keeps timing out. A Special
+// Bundle needs several calls, so start no new order after this; the rest wait.
+const TIME_BUDGET_MS = 20_000
 
 export interface BundleSweepResult {
     provider: BundleProvider
@@ -42,6 +45,8 @@ export interface BundleSweepResult {
 }
 
 export async function runBundleSweep(provider: BundleProvider): Promise<BundleSweepResult> {
+    const startedAt = Date.now()
+    const outOfTime = () => Date.now() - startedAt > TIME_BUDGET_MS
     const supabase = createServerClient() as any
     const label = BUNDLE_PROVIDER_LABEL[provider]
     const results: BundleSweepResult = { provider, checked: 0, rescued: 0, flagged: 0, errors: [], outcomes: {} }
@@ -66,6 +71,7 @@ export async function runBundleSweep(provider: BundleProvider): Promise<BundleSw
     if (error) throw new Error(`bundle_orders query failed: ${error.message}`)
 
     for (const order of (inFlight || [])) {
+        if (outOfTime()) break
         results.checked++
         const outcome = await reconcileBundleOrder(order, { resendIfMissing: true })
         bump(outcome)
@@ -92,6 +98,7 @@ export async function runBundleSweep(provider: BundleProvider): Promise<BundleSw
         .limit(sendCap)
 
     for (const order of (undispatched || [])) {
+        if (outOfTime()) break
         results.checked++
         if (order.created_at < rescueFloor) {
             results.flagged++
@@ -113,6 +120,7 @@ export async function runBundleSweep(provider: BundleProvider): Promise<BundleSw
         .limit(BATCH)
 
     for (const order of (owed || [])) {
+        if (outOfTime()) break
         results.checked++
         if (await retryMissedRefund(order)) bump('refund_retried')
         else results.errors.push(`${order.reference_code}: refund retry failed`)
