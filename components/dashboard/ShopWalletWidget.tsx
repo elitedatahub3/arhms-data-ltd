@@ -4,7 +4,7 @@ import { Wallet, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 
 interface ShopWalletWidgetProps {
     wallet: { balance: number; total_earned: number; total_withdrawn: number } | null

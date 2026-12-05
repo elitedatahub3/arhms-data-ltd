@@ -157,8 +157,10 @@ const nextConfig: NextConfig = {
 
 const withPWAConfig = withPWA({
     dest: 'public',
-    cacheOnFrontEndNav: true,
-    aggressiveFrontEndNavCaching: true,
+    // Off: both re-downloaded the full HTML of each page (a second billed render) in
+    // the background after the user had already navigated to it.
+    cacheOnFrontEndNav: false,
+    aggressiveFrontEndNavCaching: false,
     // Off: on mobile data the connection drops and returns constantly, and each
     // return hard-reloaded whatever page the user was on — losing scroll
     // position and form input, and refetching everything. Pages already recover
@@ -189,6 +191,10 @@ const withPWAConfig = withPWA({
         exclude: [
             // Never cache the root HTML document
             /^\//,
+            // Never precache the app's own JS/CSS. next-pwa stamps those files with the
+            // build ID, so every deploy made every device re-download all 500+ of them,
+            // admin pages included. They are cached on first use by the runtime rules.
+            /^static\//,
             // Keep existing defaults: don't cache Next.js build manifests
             /build-manifest\.json$/,
             /react-loadable-manifest\.json$/,

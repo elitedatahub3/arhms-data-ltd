@@ -15,7 +15,7 @@ import {
     Search, ArrowLeft, AlertCircle, RefreshCcw, MessageSquare, Loader2
 } from 'lucide-react'
 import { toast } from 'sonner'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { format, differenceInHours } from 'date-fns'
 import {
     Dialog,

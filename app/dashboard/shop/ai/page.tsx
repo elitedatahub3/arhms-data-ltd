@@ -5,7 +5,7 @@
  * Credits left, how they work, on/off switch, and credit packs paid by Wallet or Direct Pay.
  */
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { ArrowLeft, Loader2, Sparkles, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'

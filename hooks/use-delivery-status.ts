@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChannelEstimate } from '@/lib/delivery-estimate'
 
-const POLL_MS = 25_000
+const POLL_MS = 60_000
 const REFRESH_COOLDOWN_S = 10
 
 /**
- * Polls /api/delivery-status every 25s while the tab is visible; refetches
+ * Polls /api/delivery-status every 60s while the tab is visible; refetches
  * the moment it becomes visible again. `refresh()` is the manual button: it
  * reports `refreshing` only for the real fetch, then a short cooldown.
  */

@@ -1,5 +1,5 @@
 import { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import Image from 'next/image'
 import { createServerClient } from '@/lib/supabase'
 import { CheckCircle2, ShoppingCart, Clock, XCircle, RefreshCw } from 'lucide-react'

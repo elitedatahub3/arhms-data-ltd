@@ -5,7 +5,7 @@ import { usePageAccess } from '@/hooks/use-page-access'
 import { useAuth } from '@/contexts/auth-context'
 import { AlertTriangle, Home } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function PageAccessGuard({ children }: { children: React.ReactNode }) {

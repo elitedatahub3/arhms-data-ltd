@@ -12,7 +12,7 @@ import {
 import { formatCurrency, cn } from '@/lib/utils'
 import { getOrderDisplayStatus, getOrderStatusLabel, getOrderStatusBadgeClass } from '@/lib/order-status-display'
 import { toast } from 'sonner'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { supabase } from '@/lib/supabase'

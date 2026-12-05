@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { useAuth } from '@/contexts/auth-context'
 import { usePageAccess } from '@/hooks/use-page-access'
 import { supabase } from '@/lib/supabase'

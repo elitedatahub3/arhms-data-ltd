@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import {
     UserPlus,
     Smartphone,

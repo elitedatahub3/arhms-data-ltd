@@ -25,7 +25,7 @@ import {
     Scale
 } from 'lucide-react'
 import { useAdminCounts } from '@/hooks/use-admin-counts'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 
 interface AdminStats {
     totalUsers: number

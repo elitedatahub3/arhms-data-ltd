@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react'
 import { QrCode, Copy, Check, MessageCircle, Download, Share2, ChevronDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'

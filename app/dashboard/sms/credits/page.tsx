@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { MessageSquare, Sparkles, TrendingUp, TrendingDown, ShoppingBag, Wallet, Coins, Crown, History } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'

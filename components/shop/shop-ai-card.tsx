@@ -6,7 +6,7 @@
  * Renders nothing until the admin switches storefront assistants on.
  */
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { ArrowRight, Sparkles } from 'lucide-react'
 
 interface Info {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { useRouter } from 'next/navigation'
 import { Users, Plus, FolderPlus, Pencil, Trash2, ChevronRight, Megaphone, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'

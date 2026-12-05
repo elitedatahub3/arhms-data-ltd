@@ -6,7 +6,7 @@
  * assistant is enabled for this user (admin switch ai_assistant_mode).
  */
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUp, Clock, Loader2, Maximize2, Minimize2, SquarePen, Sparkles, X, Wifi } from 'lucide-react'
 import { useAuth } from '@/contexts/auth-context'

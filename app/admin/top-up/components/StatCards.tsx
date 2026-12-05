@@ -3,7 +3,7 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Wallet, Users, Crown, User, TrendingUp, Banknote, AlertTriangle } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 
 interface PageStats {
     totalWalletBalance: number

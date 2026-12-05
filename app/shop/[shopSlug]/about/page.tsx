@@ -2,7 +2,7 @@ import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import { ArrowLeft, Phone, Mail, MessageCircle, MapPin, ShieldCheck, Clock, CheckCircle2, AlertTriangle, Users, BookOpen } from 'lucide-react'
 import { CopyrightFooter } from '@/components/CopyrightFooter'
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/intent-link'
 import type { BrandConfig } from '@/lib/brand-context'
 import { ShopAnnouncementBox } from '@/components/dashboard/ShopAnnouncementBox'
 import { PromoHeroCarousel } from '@/components/dashboard/PromoHeroCarousel'

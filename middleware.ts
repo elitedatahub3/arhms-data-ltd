@@ -751,6 +751,11 @@ export const config = {
         // handlers. Running the middleware over them would reject any browser-side
         // call from a partner's own domain via the origin allowlist below, and charge
         // every server-to-server request for a Supabase session lookup it never uses.
-        '/((?!_next/static|_next/image|favicon.ico|api/v1|api/v2|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)'
+        //
+        // Also excluded, because middleware is billed per run and does nothing for them:
+        // server-to-server routes that authenticate themselves (cron, Hubtel, USSD and
+        // the Paystack webhook), two public CDN-cached reads, and the PWA's root files.
+        // Anything added here loses the session, admin and rate-limit checks above.
+        '/((?!_next/static|_next/image|favicon.ico|api/v1|api/v2|api/cron/|api/hubtel/|api/ussd/|api/webhooks/paystack$|api/delivery-status$|api/public/config$|manifest\\.json$|offline\\.html$|[^/]+\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)'
     ],
 }
