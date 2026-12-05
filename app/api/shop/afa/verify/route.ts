@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase'
 import { Redis } from '@upstash/redis'
 import { checkPaymentStatus } from '@/lib/moolre-payment-service'
-import { verifyTransaction } from '@/lib/paystack-momo-service'
+import { verifyTransaction, isDefinitePaystackDecline } from '@/lib/paystack-momo-service'
 import { isPaystackMomoPending, clearPaystackMomoPending } from '@/lib/paystack-momo-checkout'
 import { finalizeAfaShopOrder, failAfaShopOrder } from '@/lib/afa/checkout'
 
@@ -52,13 +52,15 @@ export async function GET(request: NextRequest) {
         if (await isPaystackMomoPending(ref)) {
             const verified = await verifyTransaction(ref)
 
-            if (verified.outcome === 'failed') {
+            if (isDefinitePaystackDecline(verified)) {
                 await failAfaShopOrder(ref)
                 await clearPaystackMomoPending(ref)
                 return NextResponse.json({ success: false, status: 'failed', message: 'Payment was not completed.' })
             }
             if (verified.outcome !== 'paid') {
-                return NextResponse.json({ success: true, status: 'pending' })
+                // A vague Paystack failure can still become a success, so the order is
+                // left open for the reconciliation cron rather than failed here.
+                return NextResponse.json({ success: true, status: 'pending', ...(verified.outcome === 'failed' ? { unconfirmed: true } : {}) })
             }
         } else {
             const moolreResponse = await checkPaymentStatus(ref)

@@ -461,6 +461,32 @@ export interface PaystackVerifyResult {
 }
 
 /**
+ * Paystack's gateway_response wordings that mean the customer's money did not move:
+ * they said no, did not have it, or the wallet cannot pay. Matched loosely because
+ * Paystack passes the network's own text through.
+ */
+const DEFINITE_DECLINE = /insufficient|not enough|declin|reject|cancel|wrong pin|invalid pin|incorrect pin|pin (?:is )?(?:wrong|invalid|incorrect)|not registered|not a valid|invalid (?:phone|number|account|wallet|mobile)|limit|blocked|suspended|not allowed|not permitted/i
+
+/**
+ * True only when a 'failed' verify is safe to show a buyer as final ("no money was
+ * taken"). A vague failure such as MTN's "Unable to perform transaction, try again"
+ * or a timeout is NOT: the prompt can still be approved and Paystack can later
+ * report success, and the reconciliation cron (FAILURE_CUTOFF_MINUTES) settles it
+ * then. Treat those as pending on a buyer-facing poll, and never fail the order on
+ * them, or a buyer who paid gets "failed" and no order.
+ *
+ * 'abandoned' is never final here for the same reason; 'reversed' is, because the
+ * money has gone back.
+ */
+export function isDefinitePaystackDecline(verified: Pick<PaystackVerifyResult, 'outcome' | 'rawStatus' | 'message'>): boolean {
+    if (verified.outcome !== 'failed') return false
+    const status = String(verified.rawStatus || '').toLowerCase()
+    if (status === 'reversed') return true
+    if (status !== 'failed') return false
+    return DEFINITE_DECLINE.test(verified.message || '')
+}
+
+/**
  * Server-to-server truth for a reference. Used by the reconciliation cron for
  * charges that never produced a webhook, and safe to call repeatedly.
  */

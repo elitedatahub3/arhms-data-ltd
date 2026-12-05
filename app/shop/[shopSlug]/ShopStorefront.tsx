@@ -572,7 +572,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     // Shown after the poll ends without a clean answer: 'slow' when it gave up
     // waiting, 'received' when the server says the money is in but the order is
     // still being finished. Either way the buyer keeps their reference.
-    const [payNotice, setPayNotice] = useState<{ ref: string; kind: 'slow' | 'received' } | null>(null)
+    const [payNotice, setPayNotice] = useState<{ ref: string; kind: 'slow' | 'received' | 'unconfirmed' } | null>(null)
     const [checkingNow, setCheckingNow] = useState(false)
     const checkNowRef = useRef<(() => Promise<void>) | null>(null)
 
@@ -599,6 +599,9 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
         const ref = pollingRef
         let cancelled = false
         let timer: ReturnType<typeof setTimeout> | undefined
+        // Set once the gateway gave a vague failure: the closing notice then says
+        // MTN has not confirmed, instead of implying the buyer only needs to approve.
+        let unconfirmed = false
 
         const saved = readPendingPayment(shop.shop_slug)
         const startedAt = saved?.ref === ref ? saved.startedAt : Date.now()
@@ -626,6 +629,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                 const res = await fetch(endpoint, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
                 const data = await res.json().catch(() => null)
                 if (cancelled || !data?.status) return
+                if (data.unconfirmed) unconfirmed = true
 
                 if (data.status === 'completed') {
                     stop()
@@ -656,7 +660,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
             const elapsed = Date.now() - startedAt
             if (elapsed > PAY_POLL_STOP_AFTER_MS) {
                 stop()
-                setPayNotice({ ref, kind: 'slow' })
+                setPayNotice({ ref, kind: unconfirmed ? 'unconfirmed' : 'slow' })
                 return
             }
             await check()
@@ -2661,14 +2665,18 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     ? 'Payment received — finishing your order'
                                     : pollingRef
                                         ? 'Waiting for your payment approval'
-                                        : 'Still waiting for the payment'}
+                                        : payNotice?.kind === 'unconfirmed'
+                                            ? 'MTN has not confirmed this payment yet'
+                                            : 'Still waiting for the payment'}
                             </p>
                             <p className="mt-1 text-xs font-semibold text-gray-500 dark:text-gray-400 leading-snug">
                                 {payNotice?.kind === 'received'
                                     ? 'Your money is in. The order is being completed automatically — no need to pay again.'
                                     : pollingRef
                                         ? 'Approve the prompt on your phone. Your order completes automatically.'
-                                        : 'If you approved, your order completes automatically — do not pay again.'}
+                                        : payNotice?.kind === 'unconfirmed'
+                                            ? 'If money left your MoMo, your order will be delivered automatically, or MTN will reverse it. Do not pay again — keep this reference.'
+                                            : 'If you approved, your order completes automatically — do not pay again.'}
                                 {(payNotice?.ref || pollingRef) && (
                                     <> Ref: <span className="font-mono font-bold text-gray-700 dark:text-gray-200 break-all">{payNotice?.ref || pollingRef}</span></>
                                 )}
@@ -2685,7 +2693,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                         {checkingNow ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                                         I&apos;ve paid — check now
                                     </button>
-                                ) : payNotice?.kind === 'slow' ? (
+                                ) : payNotice?.kind === 'slow' || payNotice?.kind === 'unconfirmed' ? (
                                     <button
                                         type="button"
                                         onClick={() => resumePaymentCheck(payNotice.ref)}

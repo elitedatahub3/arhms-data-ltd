@@ -3,7 +3,7 @@ import { createServerClient } from '@/lib/supabase'
 import { checkPaymentStatus as moolreCheckPaymentStatus } from '@/lib/moolre-payment-service'
 import { checkPaymentStatus as hubtelCheckPaymentStatus } from '@/lib/hubtel-payment-service'
 import { checkPaymentStatus as payswitchCheckPaymentStatus } from '@/lib/payswitch-payment-service'
-import { verifyTransaction } from '@/lib/paystack-momo-service'
+import { verifyTransaction, isDefinitePaystackDecline } from '@/lib/paystack-momo-service'
 import { isBundlePaymentReference, processBundleDirectOrder } from '@/lib/bundle-order-payments'
 
 export const dynamic = 'force-dynamic'
@@ -56,7 +56,10 @@ export async function GET(request: NextRequest) {
                 break // hosted card: the webhook / sweep settles it
             case 'paystack_momo': {
                 const v = await verifyTransaction(ref)
-                outcome = v.outcome === 'paid' ? 'paid' : v.outcome === 'failed' ? 'failed' : 'pending'
+                // Only a definite decline fails the payment. The cron sweeps pending
+                // rows only, so failing one on a vague answer left a later success
+                // with no order.
+                outcome = v.outcome === 'paid' ? 'paid' : isDefinitePaystackDecline(v) ? 'failed' : 'pending'
                 break
             }
             case 'hubtel': {

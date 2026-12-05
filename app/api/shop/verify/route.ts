@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase'
 import { getShopMeta, expectedShopPaidPesewas } from '@/lib/shop-meta-store'
 import { checkPaymentStatus } from '@/lib/moolre-payment-service'
-import { verifyTransaction } from '@/lib/paystack-momo-service'
+import { verifyTransaction, isDefinitePaystackDecline } from '@/lib/paystack-momo-service'
 import { clearPaystackMomoPending } from '@/lib/paystack-momo-checkout'
 
 /**
@@ -15,7 +15,10 @@ import { clearPaystackMomoPending } from '@/lib/paystack-momo-checkout'
  *                details are being recovered). Never shown as a failure.
  *   paid_issue - PAID but the order could not be created yet. The ledger has it
  *                and the cron retries; the buyer gets their reference, not "failed".
- *   failed     - the gateway itself says the payment did not happen.
+ *   failed     - the gateway itself says the payment did not happen, in words that
+ *                leave no doubt (isDefinitePaystackDecline). A vague Paystack failure
+ *                is answered pending + unconfirmed instead: it can still turn into a
+ *                success, and the cron settles it if it does.
  *
  * Rule: "failed" only ever comes from the gateway. Nothing missing or broken on
  * our side may tell a buyer whose money moved that their payment failed.
@@ -87,13 +90,15 @@ export async function GET(request: NextRequest) {
 
         if (provider === 'paystack_momo' || provider === 'paystack') {
             const verified = await verifyTransaction(ref)
-            // 'abandoned' is not trusted as final here: Paystack can report it while a
-            // MoMo prompt is still on the handset. The cron decides after the cutoff.
-            if (verified.outcome === 'failed' && verified.rawStatus !== 'abandoned') {
+            if (isDefinitePaystackDecline(verified)) {
                 // Paystack's gateway_response ("Insufficient funds", "Declined by
-                // user", "Transaction timed out") is the only clue the buyer gets.
+                // user") is the only clue the buyer gets.
                 return respond('failed', verified.message ? { message: failedMessage(verified.message) } : {})
             }
+            // Vague failures ("Unable to perform transaction, try again") and
+            // 'abandoned' are not final: buyers have been told "no money was taken"
+            // on payments that then succeeded. Keep polling; the cron decides.
+            if (verified.outcome === 'failed') return respond('pending', { unconfirmed: true })
             if (verified.outcome !== 'paid') return respond('pending')
             paidAmountPesewas = verified.amountPesewas
         } else if (provider === 'moolre' || !provider) {
