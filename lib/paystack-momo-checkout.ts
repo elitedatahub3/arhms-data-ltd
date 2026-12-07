@@ -127,7 +127,27 @@ const PAYSTACK_OUTAGE_MESSAGE =
     'Mobile Money payments are having a temporary problem at our payment provider. ' +
     'No money was taken. Please try again in a few minutes.'
 
+/**
+ * Paystack refusing ONE payer, not an outage: `{ status: false, type: 'api_error',
+ * code: 'unprocessed_transaction', message: 'Charge attempted', meta: { nextStep:
+ * 'The customer needs to escalate to Paystack ...' } }`. Seen 24 times from a single
+ * MTN number on 2026-12-07 while every other payer went through. Retrying cannot
+ * help, so telling the buyer "try again in a few minutes" (the outage text, which
+ * these used to get because they share type 'api_error') sent them round in circles.
+ */
+const PAYSTACK_PAYER_BLOCKED_MESSAGE =
+    'Our payment provider cannot take Mobile Money payments from this number right now. ' +
+    'No money was taken. Please pay with a different Mobile Money number, or contact support.'
+
+function isPaystackPayerBlocked(charge: PaystackChargeResult): boolean {
+    const raw = charge.raw as { code?: unknown; meta?: { nextStep?: unknown } } | null
+    if (!raw || typeof raw !== 'object') return false
+    if (raw.code === 'unprocessed_transaction') return true
+    return /escalate to paystack/i.test(String(raw.meta?.nextStep ?? ''))
+}
+
 function isPaystackOutage(charge: PaystackChargeResult): boolean {
+    if (isPaystackPayerBlocked(charge)) return false
     const raw = charge.raw as { type?: unknown } | null
     if (raw && typeof raw === 'object' && raw.type === 'api_error') return true
     return /^\s*an error occurred\.?\s*$/i.test(charge.message || '')
@@ -146,9 +166,11 @@ function shapeFailure(
         // 503 for an outage: the client and logs read it as retryable, not a decline.
         httpStatus: isPaystackOutage(charge) ? 503 : 502,
         body: {
-            error: isPaystackOutage(charge)
-                ? PAYSTACK_OUTAGE_MESSAGE
-                : (charge.message || fallbackMessage),
+            error: isPaystackPayerBlocked(charge)
+                ? PAYSTACK_PAYER_BLOCKED_MESSAGE
+                : isPaystackOutage(charge)
+                    ? PAYSTACK_OUTAGE_MESSAGE
+                    : (charge.message || fallbackMessage),
         },
     }
 }
