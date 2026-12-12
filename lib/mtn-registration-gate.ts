@@ -619,3 +619,60 @@ export async function checkMtnRegistrationStrict(
     console.log('[MtnGate] USSD refusing', redactIdentifier(number), '-', reason, '-', timing)
     return { blocked: true, reason }
 }
+
+// ─── Developer API check ────────────────────────────────────────────────────────
+
+export type ApiMtnCheckStatus = 'registered' | 'not_registered' | 'unknown' | 'not_mtn' | 'invalid'
+
+export interface ApiMtnCheckItem {
+    input: string
+    /** 10-digit local form (0XXXXXXXXX), as the purchase endpoints normalise it. */
+    number: string | null
+    status: ApiMtnCheckStatus
+    /** What a data purchase to this number would do right now. */
+    can_buy: boolean
+}
+
+/**
+ * The check behind POST /api/v2/mtn/check. It runs the purchase gate's own resolver
+ * (cache first, then Agent Portal and BundlePortal in parallel), so its answer cannot
+ * drift from what /api/v2/data/purchase does with the same number a moment later.
+ *
+ * Ignores the gate switch for the lookup itself, but reports it: `can_buy` is false
+ * only for a malformed number, or a confirmed-unregistered one while the "API Users"
+ * switch is on. 'unknown' (neither server answered in time) is let through by the
+ * gate, which fails open, so it reads can_buy true here too.
+ *
+ * Asking Agent Portal about an unregistered number also submits it to MTN, exactly
+ * as the purchase path does.
+ */
+export async function checkMtnNumbersForApi(
+    supabase: any,
+    rawNumbers: string[]
+): Promise<{ items: ApiMtnCheckItem[]; gateOn: boolean }> {
+    const settings = await loadGateSettings(supabase)
+    const gateOn = settings.api
+
+    const parsed = rawNumbers.map(input => ({ input, v: validateGhanaianPhone(String(input ?? '')) }))
+    const mtn = Array.from(new Set(
+        parsed.filter(p => p.v.isValid && p.v.network === 'MTN').map(p => p.v.normalizedNumber)
+    ))
+
+    const statusByNumber = mtn.length > 0
+        ? await resolveRegistrationStatuses(supabase, mtn, {
+            agentPortalMs: UPSTREAM_TIMEOUT_MS,
+            bundlePortalMs: UPSTREAM_TIMEOUT_MS,
+        })
+        : new Map<string, RegistrationStatus>()
+
+    const items = parsed.map(({ input, v }): ApiMtnCheckItem => {
+        if (!v.isValid) return { input, number: null, status: 'invalid', can_buy: false }
+        if (v.network !== 'MTN') return { input, number: v.normalizedNumber, status: 'not_mtn', can_buy: true }
+        const s = statusByNumber.get(v.normalizedNumber) ?? 'unknown'
+        if (s === 'registered') return { input, number: v.normalizedNumber, status: 'registered', can_buy: true }
+        if (s === 'unregistered') return { input, number: v.normalizedNumber, status: 'not_registered', can_buy: !gateOn }
+        return { input, number: v.normalizedNumber, status: 'unknown', can_buy: true }
+    })
+
+    return { items, gateOn }
+}

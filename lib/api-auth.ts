@@ -363,6 +363,7 @@ export type RateLimitBucket =
     | 'purchase' | 'bulk' | 'balance' | 'status' | 'commission'
     | 'billers' | 'lookup' | 'pay' | 'orders'
     | 'sms_send' | 'sms_read'
+    | 'mtn_check'
 
 const DEFAULT_LIMITS: Record<RateLimitBucket, number> = {
     // Data API
@@ -382,6 +383,8 @@ const DEFAULT_LIMITS: Record<RateLimitBucket, number> = {
     // is not what limits volume — the daily limit and credits are.
     sms_send:   30,
     sms_read:   60,
+    // Each request can fan out to 20 BundlePortal calls and an Agent Portal one.
+    mtn_check:  30,
 }
 
 let rateLimitRedis: Redis | null = null

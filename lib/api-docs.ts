@@ -9,6 +9,7 @@
  */
 import {
     Activity,
+    BadgeCheck,
     Clock,
     Coins,
     GraduationCap,
@@ -159,8 +160,13 @@ export const STANDARD_ENDPOINTS: Endpoint[] = [
     },
     {
         icon: ShoppingCart, method: 'POST', path: '/api/v2/data/purchase', group: 'data', label: 'Buy a bundle',
-        desc: 'Charges your wallet atomically. `reference` is your idempotency key — sending the same one twice returns the existing order without charging again.',
+        desc: 'Charges your wallet atomically. `reference` is your idempotency key — sending the same one twice returns the existing order without charging again. An MTN recipient that is not registered yet can be refused with 409 `MTN_NOT_REGISTERED` (nothing is charged) — check it first with Check MTN numbers below.',
         body: { network: 'MTN', volume_gb: 5, recipient: '0551617309', reference: 'order_001' },
+    },
+    {
+        icon: BadgeCheck, method: 'POST', path: '/api/v2/mtn/check', group: 'data', label: 'Check MTN numbers',
+        desc: 'Free. Is an MTN number registered for data? Up to 20 numbers per request. Each result has a `status` — `registered`, `not_registered` (also submitted to MTN for registration, usually ready within 2 weeks), `unknown` (our suppliers did not answer in time), `not_mtn` or `invalid` — and `can_buy`: whether a data purchase to that number would go through right now. `purchase_gate` says whether unregistered MTN numbers are currently refused.',
+        body: { numbers: ['0551617309', '0241234567'] },
     },
     {
         icon: Zap, method: 'POST', path: '/api/v2/data/bulk', group: 'data', label: 'Buy up to 100',

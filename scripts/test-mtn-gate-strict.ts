@@ -370,6 +370,53 @@ async function main() {
         }
     }
 
+    // ── Developer API check (POST /api/v2/mtn/check) ─────────────────────────────
+    // Must give the same answer the purchase gate would: Agent Portal OR BundlePortal,
+    // with can_buy false only for invalid input or a confirmed-unregistered number
+    // while the API Users switch is on.
+    console.log('')
+    const { checkMtnNumbersForApi } = gate
+    const apiCases: Array<{
+        name: string; apiGate: boolean; ap: UpstreamMode; bp: UpstreamMode
+        numbers: string[]; want: Array<[string, boolean]>; wantUpstream?: boolean
+    }> = [
+        { name: 'registered on Agent Portal', apiGate: true, ap: 'allow', bp: 'deny',
+          numbers: [MTN], want: [['registered', true]] },
+        { name: 'registered on BundlePortal only', apiGate: true, ap: 'deny', bp: 'allow',
+          numbers: [MTN], want: [['registered', true]] },
+        { name: 'on neither, API gate ON -> cannot buy', apiGate: true, ap: 'deny', bp: 'deny',
+          numbers: [MTN], want: [['not_registered', false]] },
+        { name: 'on neither, API gate OFF -> can still buy', apiGate: false, ap: 'deny', bp: 'deny',
+          numbers: [MTN], want: [['not_registered', true]] },
+        { name: 'both servers down -> unknown, can buy (gate fails open)', apiGate: true, ap: 'fail', bp: 'fail',
+          numbers: [MTN], want: [['unknown', true]] },
+        { name: 'Telecel and malformed numbers never reach a supplier', apiGate: true, ap: 'deny', bp: 'deny',
+          numbers: [TELECEL, '12'], want: [['not_mtn', true], ['invalid', false]], wantUpstream: false },
+        { name: 'order kept; duplicate and +233 forms collapse to one lookup', apiGate: true, ap: 'allow', bp: 'deny',
+          numbers: [MTN, '+233241234567', TELECEL], want: [['registered', true], ['registered', true], ['not_mtn', true]] },
+    ]
+    for (const c of apiCases) {
+        clearGateSettingsCache()
+        upstreamMode = c.ap; bundlePortalMode = c.bp
+        upstreamDelayMs = 0; bundlePortalDelayMs = 0
+        upstreamCalls = 0; bundlePortalCalls = 0
+        const supabase = makeSupabase(c.apiGate ? { [MTN_GATE_KEYS.api]: 'true' } : {})
+        const { items, gateOn } = await checkMtnNumbersForApi(supabase, c.numbers)
+        const problems: string[] = []
+        if (gateOn !== c.apiGate) problems.push(`gateOn=${gateOn}`)
+        if (items.length !== c.numbers.length) problems.push(`${items.length} results for ${c.numbers.length} inputs`)
+        c.want.forEach(([status, canBuy], i) => {
+            const got = items[i]
+            if (!got || got.status !== status || got.can_buy !== canBuy || got.input !== c.numbers[i]) {
+                problems.push(`#${i} got ${got?.status}/${got?.can_buy}, want ${status}/${canBuy}`)
+            }
+        })
+        if (c.wantUpstream === false && (upstreamCalls + bundlePortalCalls) !== 0) problems.push('a supplier was called')
+        if (c.numbers.length === 3 && upstreamCalls !== 1) problems.push(`Agent Portal called ${upstreamCalls}x, want 1`)
+        if (problems.length === 0) { console.log(`  PASS  api check: ${c.name}`); passed++ }
+        else { console.log(`  FAIL  api check: ${c.name}: ${problems.join('; ')}`); failed++ }
+    }
+
     // ── Surface wiring ───────────────────────────────────────────────────────────
     // Which routes import this module is a product decision, not an implementation
     // detail: the developer API is gated only by its own "API Users" switch, and each dashboard purchase route is gated
