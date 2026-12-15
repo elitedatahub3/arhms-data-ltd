@@ -17,6 +17,8 @@ export const BUNDLE_SETTING_KEYS = {
     markupMinGhs: 'bundles_markup_min_ghs',
     autoDispatch: 'bundles_auto_dispatch',
     storefront: 'storefront_bundles_enabled',
+    /** Opens /api/v2/bundles/* to API users. Also needs the master switch. Defaults OFF. */
+    api: 'bundles_api_enabled',
     /** The admin page-access toggle for /dashboard/standard-bundles. */
     pageAccess: 'page_access_standard_bundles',
     /** kingflexy | datagod: which provider takes NEW orders on a network (lib/bundle-provider.ts). */
@@ -34,6 +36,7 @@ export function bundleSettingKeys(): string[] {
         BUNDLE_SETTING_KEYS.markupMinGhs,
         BUNDLE_SETTING_KEYS.autoDispatch,
         BUNDLE_SETTING_KEYS.storefront,
+        BUNDLE_SETTING_KEYS.api,
         BUNDLE_SETTING_KEYS.pageAccess,
         BUNDLE_SETTING_KEYS.provider('MTN'),
         BUNDLE_SETTING_KEYS.provider('Telecel'),

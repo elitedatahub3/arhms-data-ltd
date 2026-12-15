@@ -45,6 +45,11 @@ export function isBundlesDashboardOpen(settings: BundleSettings): boolean {
     return isBundlesEnabled(settings) && settings[BUNDLE_SETTING_KEYS.pageAccess] !== 'false'
 }
 
+/** The v2 API surface: master switch AND its own switch, which defaults OFF. */
+export function isBundlesApiOpen(settings: BundleSettings): boolean {
+    return isBundlesEnabled(settings) && settings[BUNDLE_SETTING_KEYS.api] === 'true'
+}
+
 export function isBundleNetworkEnabled(settings: BundleSettings, network: BundleNetwork): boolean {
     // Per-network switches default ON: the master switch is the launch gate.
     return isBundlesEnabled(settings) && settings[BUNDLE_SETTING_KEYS.networkEnabled(network)] !== 'false'

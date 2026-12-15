@@ -4,7 +4,7 @@ import { deliverApiWebhook, type WebhookPayload } from '@/lib/api-webhook'
 import { areCronJobsEnabled, cronDisabledResponse } from '@/lib/cron-control'
 
 /**
- * Delivers order webhooks for API-created data and AFA orders (cron-job.org, every minute).
+ * Delivers order webhooks for API-created data, AFA and Standard Bundle orders (cron-job.org, every minute).
  *
  * Airtime and bills notify the partner the instant they settle, from their completion
  * helpers. Data and AFA have no equivalent chokepoint — around twenty-five call sites
@@ -24,8 +24,10 @@ export const maxDuration = 60
 const BATCH = 25
 
 interface Sweepable {
-    table: 'orders' | 'afa_orders'
+    table: 'orders' | 'afa_orders' | 'bundle_orders'
     columns: string
+    /** Settled states that trigger the webhook. Defaults to completed | failed. */
+    statuses?: string[]
     build: (row: any) => WebhookPayload
 }
 
@@ -57,6 +59,28 @@ const SOURCES: Sweepable[] = [
             price:     Number(row.payment_amount ?? 0),
         }),
     },
+    {
+        // Standard Bundles refund a failed order to the wallet automatically, and
+        // `failed` is only the passing state while that refund is retried. So the
+        // partner hears `completed` or `refunded`, never a `failed` that is about to
+        // change under them.
+        table: 'bundle_orders',
+        columns: 'id, reference_code, api_idempotency_key, status, network, bundle_label, validity, beneficiary_phone, total_paid, refunded_amount, api_key_id',
+        statuses: ['completed', 'refunded'],
+        build: row => ({
+            event:            `bundle.${row.status}`,
+            reference:        row.reference_code,
+            client_reference: row.api_idempotency_key ?? null,
+            order_id:         row.id,
+            status:           row.status,
+            network:          row.network,
+            bundle:           row.bundle_label,
+            validity:         row.validity,
+            recipient:        row.beneficiary_phone,
+            price:            Number(row.total_paid ?? 0),
+            refunded_amount:  row.refunded_amount == null ? null : Number(row.refunded_amount),
+        }),
+    },
 ]
 
 export async function GET(request: NextRequest) {
@@ -77,7 +101,7 @@ export async function GET(request: NextRequest) {
                 .select(source.columns)
                 .not('api_key_id', 'is', null)
                 .is('api_webhook_sent_at', null)
-                .in('status', ['completed', 'failed'])
+                .in('status', source.statuses ?? ['completed', 'failed'])
                 // Oldest first: a partner who was unreachable earlier is caught up in
                 // order, rather than having the newest events delivered out of sequence.
                 .order('updated_at', { ascending: true })

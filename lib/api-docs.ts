@@ -14,6 +14,7 @@ import {
     Coins,
     GraduationCap,
     IdCard,
+    Layers,
     Package,
     Phone,
     Receipt,
@@ -53,6 +54,7 @@ export const COMMISSION_KEY_SAMPLE = 'kf_cs_live_your_commission_key_here'
  */
 export type DocGroup =
     | 'data'
+    | 'bundles'
     | 'airtime'
     | 'results-checker'
     | 'afa'
@@ -130,6 +132,8 @@ export function snippetsFor(ep: Endpoint): Record<Lang, string> {
 export const WEBHOOK_EVENTS: { event: string; when: string; keyKind: KeyKind }[] = [
     { event: 'data.completed',     when: 'The supplier delivered the bundle to the recipient.',        keyKind: 'standard' },
     { event: 'data.failed',        when: 'The supplier could not deliver it. Check your wallet — a refund is manual.', keyKind: 'standard' },
+    { event: 'bundle.completed',   when: 'The network delivered the Standard Bundle. If only part of a multi-part bundle arrived, refunded_amount says what came back to your wallet.', keyKind: 'standard' },
+    { event: 'bundle.refunded',    when: 'The Standard Bundle could not be delivered. The full price is already back in your wallet.', keyKind: 'standard' },
     { event: 'airtime.completed',  when: 'The network confirmed the top-up reached the beneficiary.', keyKind: 'standard' },
     { event: 'airtime.failed',     when: 'The provider refused or could not deliver it.',             keyKind: 'standard' },
     { event: 'afa.completed',      when: 'An agent filed the AFA registration with MTN.',             keyKind: 'standard' },
@@ -145,6 +149,7 @@ export const WEBHOOK_EVENTS: { event: string; when: string; keyKind: KeyKind }[]
  */
 export const DOC_GROUPS: { id: DocGroup; title: string; lead: string }[] = [
     { id: 'data',            title: 'Data Bundles',       lead: 'Standard key. Orders are charged to your main wallet at your role pricing.' },
+    { id: 'bundles',         title: 'Standard Bundles',   lead: 'Standard key. Bundles straight from the network, with a validity period, bought by bundle_key from the catalogue. A failed order is refunded to your wallet automatically.' },
     { id: 'airtime',         title: 'Airtime',            lead: 'Standard key. MTN, Telecel and AT, priced with your ordinary role fee.' },
     { id: 'results-checker', title: 'Results Checker',    lead: 'Standard key. WAEC and BECE PINs, sold from stock we hold and returned in the response.' },
     { id: 'afa',             title: 'AFA Registration',   lead: 'Standard key. An agent files each registration by hand, so it settles in hours rather than seconds.' },
@@ -175,6 +180,20 @@ export const STANDARD_ENDPOINTS: Endpoint[] = [
             { network: 'MTN', volume_gb: 5, recipient: '0551617309', reference: 'b_001' },
             { network: 'Telecel', volume_gb: 2, recipient: '0201234567', reference: 'b_002' },
         ] },
+    },
+    {
+        icon: Layers, method: 'GET', path: '/api/v2/bundles/catalog', group: 'bundles', label: 'Bundle catalogue',
+        desc: 'Every Standard Bundle with your price, grouped by network and family, with size and validity. Leave out `network` to get MTN, Telecel and AT together. `bundle_key` is the only way to name a bundle when you buy. It is opaque and can change when we change suppliers, so read it from here every time. Never store it for long or build it yourself. A network with `available: false` is paused.',
+        query: 'network=MTN',
+    },
+    {
+        icon: ShoppingCart, method: 'POST', path: '/api/v2/bundles/purchase', group: 'bundles', label: 'Buy a Standard Bundle',
+        desc: 'Networks: MTN, Telecel, AT. Charges your wallet the catalogue price. The `recipient` must be on the network you chose, or you get 400 and nothing is charged. `reference` is your idempotency key: send the same one again and you get the existing order back with `already_processed: true`, without another charge. The response `reference` is ours (BNDL-…), and status lookups accept either one. 404 means that bundle is no longer listed, and 409 means the list changed. In both cases read the catalogue again and use the new `bundle_key`. If delivery fails, the full price goes back to your wallet automatically.',
+        body: { network: 'MTN', bundle_key: 'p:1234', recipient: '0551617309', reference: 'bndl_001' },
+    },
+    {
+        icon: Clock, method: 'GET', path: '/api/v2/orders/bndl_001', group: 'bundles', label: 'Bundle order status',
+        desc: 'The same Order status endpoint, with `type: "bundle"`. Pass our BNDL- reference or your own. Status goes pending → processing → completed or refunded. `refunded_amount` is set when only part of a multi-part bundle was delivered and the rest came back to your wallet.',
     },
     {
         icon: Phone, method: 'POST', path: '/api/v2/airtime/purchase', group: 'airtime', label: 'Send airtime',
@@ -209,7 +228,7 @@ export const STANDARD_ENDPOINTS: Endpoint[] = [
     },
     {
         icon: Clock, method: 'GET', path: '/api/v2/orders/order_001', group: 'account', label: 'Order status',
-        desc: 'Data, airtime, AFA and result checker orders — the `type` field says which you got. Bill payments have their own endpoint on the Commission API tab. Status flows pending → processing → completed | failed; a completed checker order returns its PINs again.',
+        desc: 'Data, Standard Bundle, airtime, AFA and result checker orders — the `type` field says which you got. Bill payments have their own endpoint on the Commission API tab. Status flows pending → processing → completed | failed; a completed checker order returns its PINs again.',
     },
 ]
 

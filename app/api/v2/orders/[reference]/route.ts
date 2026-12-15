@@ -5,10 +5,10 @@ import {
 } from '@/lib/api-auth'
 
 /**
- * Status of a data, airtime, AFA or result checker order, by reference.
+ * Status of a data, airtime, AFA, result checker or Standard Bundle order, by reference.
  *
  * v1 only knew about the `orders` table; each product since has its own, so one
- * reference has four places to look and the `type` field says which was found.
+ * reference has five places to look and the `type` field says which was found.
  *
  * Standard key only. Bill payments are deliberately NOT reachable here — they have
  * their own endpoint at /api/v2/utilities/orders/:reference, gated on the commission
@@ -160,6 +160,40 @@ export async function GET(
             vouchers:       ((vouchers as any[]) || []).map(v => ({ pin: v.pin, serial: v.serial_number })),
             created_at:     rcOrder.created_at,
             updated_at:     rcOrder.updated_at,
+        })
+    }
+
+    // Standard Bundles. Our BNDL- code first, then the partner's own `reference`
+    // (api_idempotency_key), which is unique per user. '*' so this still answers on
+    // a database where the newer bundle columns have not landed yet.
+    const bundleOrder = (await lookup('bundle_orders', '*'))
+        ?? (await (supabase.from('bundle_orders') as any)
+            .select('*')
+            .eq('user_id', userId)
+            .eq('api_idempotency_key', reference)
+            .maybeSingle()).data
+        ?? null
+
+    if (bundleOrder) {
+        logApiRequest({ apiKeyId, userId, endpoint: ENDPOINT, method: 'GET', statusCode: 200, responseTimeMs: Date.now() - startTime, ip })
+        return apiSuccessV2({
+            type:            'bundle',
+            order_id:        bundleOrder.id,
+            reference:       bundleOrder.reference_code,
+            client_reference: bundleOrder.api_idempotency_key ?? null,
+            status:          bundleOrder.status,
+            payment_status:  bundleOrder.payment_status,
+            network:         bundleOrder.network,
+            bundle:          bundleOrder.bundle_label,
+            validity:        bundleOrder.validity,
+            recipient:       bundleOrder.beneficiary_phone,
+            total_paid:      Number(bundleOrder.total_paid ?? 0),
+            // Set only when a multi-part (Special) bundle delivered some parts and the
+            // rest was refunded to your wallet.
+            refunded_amount: bundleOrder.refunded_amount == null ? null : Number(bundleOrder.refunded_amount),
+            note:            bundleOrder.fulfillment_note ?? null,
+            created_at:      bundleOrder.created_at,
+            updated_at:      bundleOrder.updated_at,
         })
     }
 

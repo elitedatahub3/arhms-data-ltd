@@ -16,6 +16,7 @@ const BOOLEAN_KEYS = new Set<string>([
     BUNDLE_SETTING_KEYS.networkEnabled('AT'),
     BUNDLE_SETTING_KEYS.autoDispatch,
     BUNDLE_SETTING_KEYS.storefront,
+    BUNDLE_SETTING_KEYS.api,
     BUNDLE_SETTING_KEYS.pageAccess,
 ])
 const PERCENT_KEYS = new Set<string>(BUNDLE_PRICE_TIERS.map(BUNDLE_SETTING_KEYS.markupPercent))
@@ -103,6 +104,16 @@ export async function POST(request: NextRequest) {
         ])
         if (probe.error || legsProbe.error) {
             return NextResponse.json({ error: 'Run migrations 20261127000000_bundle_provider.sql and 20261127010000_bundle_order_legs.sql before switching a network to Datagod.' }, { status: 409 })
+        }
+    }
+
+    // API orders write api_idempotency_key and the webhook sweep reads
+    // api_webhook_sent_at. Refuse to open the API rather than let every API
+    // purchase fail on insert.
+    if (rows.some(r => r.key === BUNDLE_SETTING_KEYS.api && r.value === 'true')) {
+        const probe = await supabase.from('bundle_orders').select('api_idempotency_key, api_webhook_sent_at').limit(1)
+        if (probe.error) {
+            return NextResponse.json({ error: 'Run migration 20261215000000_bundle_api.sql before opening Standard Bundles to API users.' }, { status: 409 })
         }
     }
 

@@ -24,6 +24,7 @@ import {
     Braces,
     GraduationCap,
     IdCard,
+    Layers,
     Package,
     Phone,
     Radio,
@@ -295,6 +296,7 @@ const ALL_ENDPOINTS = [...STANDARD_ENDPOINTS, ...COMMISSION_ENDPOINTS]
 
 const GROUP_ICON: Record<DocGroup, React.ElementType> = {
     'data':            Package,
+    'bundles':         Layers,
     'airtime':         Phone,
     'results-checker': GraduationCap,
     'afa':             IdCard,
