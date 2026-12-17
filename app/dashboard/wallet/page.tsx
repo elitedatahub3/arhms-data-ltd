@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, Suspense } from 'react'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { refreshDashboardSummary } from '@/hooks/use-dashboard-summary'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from '@/components/intent-link'
@@ -39,11 +40,11 @@ const MIN_AMOUNT = 5
 function WalletContent() {
     const { dbUser, isAdmin } = useAuth()
     const router = useRouter()
-    const [walletBalance, setWalletBalance] = useState(0)
-    const [totalCredited, setTotalCredited] = useState(0)
-    const [totalDebited, setTotalDebited] = useState(0)
-    const [transactions, setTransactions] = useState<WalletTransaction[]>([])
-    const [isLoading, setIsLoading] = useState(true)
+    const [walletBalance, setWalletBalance] = useRemembered(dbUser?.id, 'wallet-balance', 0)
+    const [totalCredited, setTotalCredited] = useRemembered(dbUser?.id, 'wallet-credited', 0)
+    const [totalDebited, setTotalDebited] = useRemembered(dbUser?.id, 'wallet-debited', 0)
+    const [transactions, setTransactions] = useRemembered<WalletTransaction[]>(dbUser?.id, 'wallet-transactions', [])
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'wallet-balance'))
     const [topUpAmount, setTopUpAmount] = useState('')
     const [paymentPhone, setPaymentPhone] = useState('')
     const [paymentNetwork, setPaymentNetwork] = useState('')

@@ -47,6 +47,12 @@ const nextConfig: NextConfig = {
         minimumCacheTTL: 2678400,
     },
     experimental: {
+        // Keep visited pages on the phone for a few minutes, so going back to one opens
+        // at once and costs no server call (the default is 0 seconds: ask every time).
+        // Safe because pages fetch their own balances and orders in the browser. A
+        // server-rendered page with live figures would show them up to this old.
+        // Redirects are remembered too, so signing in or out must be a full page load.
+        staleTimes: { dynamic: 180, static: 300 },
         serverActions: {
             bodySizeLimit: '2mb',
         },

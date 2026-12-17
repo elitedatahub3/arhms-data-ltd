@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
+import { endNav } from "@/lib/nav-pending"
 
 /**
  * Thin top progress bar for client navigations.
@@ -66,6 +67,13 @@ export function NavProgress() {
             clearTimers()
         }
     }, [])
+
+    // The page arrived, or the user pressed Back instead of waiting for it.
+    useEffect(() => {
+        endNav()
+        window.addEventListener("popstate", endNav)
+        return () => window.removeEventListener("popstate", endNav)
+    }, [pathname])
 
     // Route committed: complete the bar, then fade it away.
     useEffect(() => {

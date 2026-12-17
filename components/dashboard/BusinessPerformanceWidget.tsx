@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { TrendingUp, TrendingDown, Activity, Wallet, Target, RefreshCw } from 'lucide-react'
@@ -56,8 +57,8 @@ interface PerformanceSource {
  */
 export function BusinessPerformanceWidget({ data: source }: { data?: PerformanceSource } = {}) {
     const { dbUser } = useAuth()
-    const [data, setData] = useState<PerformanceData | null>(null)
-    const [isLoading, setIsLoading] = useState(true)
+    const [data, setData] = useRemembered<PerformanceData | null>(dbUser?.id, 'home-performance', null)
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'home-performance'))
 
     useEffect(() => {
         if (dbUser || source) {
@@ -67,7 +68,6 @@ export function BusinessPerformanceWidget({ data: source }: { data?: Performance
 
     const fetchPerformanceData = async () => {
         try {
-            setIsLoading(true)
             const now = new Date()
             const todayStart = startOfDay(now).toISOString()
             const weekStart = startOfWeek(now, { weekStartsOn: 1 }).toISOString()

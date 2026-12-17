@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
+import { beginNav } from '@/lib/nav-pending'
 import { refreshDashboardSummary } from '@/hooks/use-dashboard-summary'
 import { supabase } from '@/lib/supabase'
 import Link from '@/components/intent-link'
@@ -123,14 +125,14 @@ export default function DataPackagesPage() {
     const router = useRouter()
     const searchParams = useSearchParams()
 
-    const [packages, setPackages] = useState<DataPackage[]>([])
+    const [packages, setPackages] = useRemembered<DataPackage[]>(dbUser?.id, 'data-packages', [])
     const [filteredPackages, setFilteredPackages] = useState<DataPackage[]>([])
     const [selectedNetwork, setSelectedNetwork] = useState<string>(
         searchParams.get('network') || 'MTN'
     )
     const [searchQuery, setSearchQuery] = useState('')
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-    const [isLoading, setIsLoading] = useState(true)
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'data-packages'))
     // A sub-agent pays their upline's sub_price, not the platform price. null
     // until the fetch lands (or for non-subs, who never need it).
     const [subPrices, setSubPrices] = useState<Record<string, number> | null>(null)
@@ -1203,7 +1205,7 @@ export default function DataPackagesPage() {
                         <Button
                             size="sm"
                             className="h-7 text-[10px] uppercase font-bold tracking-wider bg-[#FACC15] text-black hover:bg-[#FACC15]/90 border-0 w-full"
-                            onClick={() => router.push('/dashboard/wallet')}
+                            onClick={() => { beginNav('/dashboard/wallet'); router.push('/dashboard/wallet') }}
                         >
                             <Plus className="w-3 h-3 mr-1" />
                             Top Up
@@ -1893,7 +1895,7 @@ export default function DataPackagesPage() {
                                 </Button>
                                 <Button
                                     className="flex-1 bg-primary text-primary-foreground"
-                                    onClick={() => { setSelectedPackage(null); router.push('/dashboard/my-orders') }}
+                                    onClick={() => { setSelectedPackage(null); beginNav('/dashboard/my-orders'); router.push('/dashboard/my-orders') }}
                                 >
                                     <ExternalLink className="w-4 h-4 mr-2" />
                                     View Orders
@@ -2222,7 +2224,7 @@ export default function DataPackagesPage() {
                             </Button>
                             <Button
                                 className="flex-1 bg-primary text-primary-foreground"
-                                onClick={() => { setBulkSuccess(false); router.push('/dashboard/my-orders') }}
+                                onClick={() => { setBulkSuccess(false); beginNav('/dashboard/my-orders'); router.push('/dashboard/my-orders') }}
                             >
                                 <ExternalLink className="w-4 h-4 mr-2" />
                                 View Orders

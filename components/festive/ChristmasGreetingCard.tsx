@@ -20,8 +20,18 @@ function ChristmasTree({ className }: { className?: string }) {
         [40, 33], [50, 36], [58, 39], [34, 51], [46, 54], [57, 56], [67, 58],
         [29, 71], [41, 74], [54, 76], [66, 77], [76, 79], [25, 92], [39, 95], [55, 96], [72, 95],
     ]
+    // Every other light on its own sheet. Two sheets fading in turn look like many
+    // lights twinkling, but only two things move and the tree is never repainted.
+    const sheet = (odd: number) => (
+        <svg viewBox="0 0 100 120" className={cn('absolute inset-0 h-full w-full overflow-visible xmas-twinkle', odd && 'xmas-twinkle-alt')}>
+            {lights.filter((_, i) => i % 2 === odd).map(([x, y]) => (
+                <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill="#fffbeb" />
+            ))}
+        </svg>
+    )
     return (
-        <svg aria-hidden="true" viewBox="0 0 100 120" className={cn('overflow-visible', className)}>
+        <div aria-hidden="true" className={cn('relative', className)}>
+        <svg viewBox="0 0 100 120" className="block w-full overflow-visible">
             <defs>
                 <linearGradient id={`pine-${id}`} x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#22c55e" />
@@ -52,20 +62,8 @@ function ChristmasTree({ className }: { className?: string }) {
                     <circle cx={x - 1} cy={y - 1} r="1" fill="#ffffff" opacity="0.7" />
                 </g>
             ))}
-            {/* Twinkling lights */}
-            {lights.map(([x, y], i) => (
-                <circle
-                    key={i}
-                    cx={x}
-                    cy={y}
-                    r="1.4"
-                    fill="#fffbeb"
-                    className="xmas-twinkle"
-                    style={{ animationDelay: `${((i * 0.37) % 1.8).toFixed(2)}s` }}
-                />
-            ))}
             {/* Star with a halo */}
-            <circle cx="50" cy="16" r="13" fill={`url(#glow-${id})`} className="xmas-twinkle" />
+            <circle cx="50" cy="16" r="13" fill={`url(#glow-${id})`} />
             <path
                 d="M50 5 L52.9 12.4 L60.8 12.8 L54.6 17.7 L56.7 25.4 L50 21 L43.3 25.4 L45.4 17.7 L39.2 12.8 L47.1 12.4 Z"
                 fill="#facc15"
@@ -74,6 +72,9 @@ function ChristmasTree({ className }: { className?: string }) {
                 strokeLinejoin="round"
             />
         </svg>
+        {sheet(0)}
+        {sheet(1)}
+        </div>
     )
 }
 
@@ -110,7 +111,6 @@ export function ChristmasGreetingCard({ className, from = 'ARHMS TECHNOLOGIES' }
                         className={cn(
                             script.className,
                             'text-[clamp(1.4rem,7.4vw,2.1rem)] sm:text-5xl leading-tight whitespace-nowrap text-[#e8c35a]',
-                            'drop-shadow-[0_0_10px_rgba(232,195,90,0.35)]',
                         )}
                     >
                         Merry Christmas!
@@ -119,7 +119,7 @@ export function ChristmasGreetingCard({ className, from = 'ARHMS TECHNOLOGIES' }
                         From all of us at <span className="font-bold text-white">{from}</span>, we wish you a joyful Christmas and a prosperous New Year.
                     </p>
                 </div>
-                <ChristmasTree className="w-[4.5rem] sm:w-24 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]" />
+                <ChristmasTree className="w-[4.5rem] sm:w-24 shrink-0" />
             </div>
         </div>
     )

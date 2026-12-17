@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import IntentLink from '@/components/intent-link'
 import { usePathname } from 'next/navigation'
+import { beginNav, useNavPending } from '@/lib/nav-pending'
 import {
     LayoutGrid,
     Wallet,
@@ -379,9 +381,17 @@ export function MobileBottomNav({ variant = 'dashboard' }: { variant?: NavVarian
     // the fallback the chip (and with it the sub-menu) would vanish on pages
     // like /dashboard/profile, stranding the user on a route they reached
     // from it.
+    // A tapped tab lights up at once, before its page has arrived.
+    const pending = useNavPending()
+    const shownPath = pending?.startsWith(nav.root) ? pending : pathname
     const activeId =
-        tabs.find((tab) => tab.id !== 'home' && pathname.startsWith(tab.href))?.id ??
-        (pathname.startsWith(nav.root) ? 'home' : null)
+        tabs.find((tab) => tab.id !== 'home' && shownPath.startsWith(tab.href))?.id ??
+        (shownPath.startsWith(nav.root) ? 'home' : null)
+
+    // Dashboard tabs load in full ahead of the tap, so they open from the phone.
+    // The default loads only the outline and asks the server again on the tap: the
+    // same number of calls up front, plus one per tap. Admin pages keep the default.
+    const tabPrefetch = variant === 'admin' ? undefined : true
 
     // Query-string entries share a base route, so gate on the path only.
     const visibleSubItems = (id: string) =>
@@ -418,7 +428,7 @@ export function MobileBottomNav({ variant = 'dashboard' }: { variant?: NavVarian
                         {openItems.map((item) => {
                             const Icon = item.icon
                             return (
-                                <Link
+                                <IntentLink
                                     key={item.href}
                                     href={item.href}
                                     onClick={() => setOpenSection(null)}
@@ -426,7 +436,7 @@ export function MobileBottomNav({ variant = 'dashboard' }: { variant?: NavVarian
                                 >
                                     <Icon className="h-4 w-4 shrink-0" style={{ color: theme.ink }} />
                                     <span className="truncate">{item.label}</span>
-                                </Link>
+                                </IntentLink>
                             )
                         })}
                     </div>
@@ -475,6 +485,8 @@ export function MobileBottomNav({ variant = 'dashboard' }: { variant?: NavVarian
                                     >
                                         <Link
                                             href={tab.href}
+                                            prefetch={tabPrefetch}
+                                            onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) beginNav(tab.href) }}
                                             aria-current={pathname === tab.href ? 'page' : undefined}
                                             className="flex min-w-0 items-center gap-[clamp(0.25rem,1.8vw,0.625rem)]"
                                         >
@@ -513,6 +525,8 @@ export function MobileBottomNav({ variant = 'dashboard' }: { variant?: NavVarian
                                 <Link
                                     key={tab.id}
                                     href={tab.href}
+                                    prefetch={tabPrefetch}
+                                    onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) beginNav(tab.href) }}
                                     className={`relative flex min-w-0 flex-1 basis-0 flex-col items-center gap-[clamp(0.25rem,1.5vw,0.5rem)] overflow-hidden py-1.5 transition-transform active:scale-95 ${
                                         theme.darkSurface ? 'drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]' : ''
                                     }`}

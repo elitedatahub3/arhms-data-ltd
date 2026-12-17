@@ -521,7 +521,8 @@
   }
 
   .animate-slow-fade {
-    animation: fadeIn 1s ease-out forwards;
+    /* Was 1s: a page that is ready but still fading in feels like a slow page. */
+    animation: fadeIn 180ms ease-out forwards;
   }
 }
 
@@ -950,51 +951,25 @@
 
 /* ── Christmas theme (components/festive) ─────────────────────────────────
    Only rendered while admin_settings.christmas_theme_enabled is 'true'.
-   Snowflakes are pure white. In light mode an outline drawn into the SVG
-   keeps them visible on white pages (no CSS filter: it did not show on iPhone). Three independent animations per flake
-   (fall, sway, spin) give each its own path, like real snow. Snowfall.tsx
-   skips rendering entirely under reduced motion; the ornaments' swing just
-   stops via the rule below. */
+   Animate only transform and opacity here, on HTML elements, with no filters:
+   these run the whole time the page is open, so anything that repaints makes
+   scrolling and taps stutter. Snowfall.tsx renders nothing under reduced
+   motion; the ornaments' swing just stops via the rule below. */
+/* Each flake's own keyframes are written out by Snowfall.tsx, in plain pixels. */
 .xmas-flake {
   position: absolute;
-  top: -28px;
+  top: -30px;
+  background-size: contain;
+  background-repeat: no-repeat;
   will-change: transform;
-  animation-name: xmas-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-.xmas-crystal-body { color: #ffffff; }
-.xmas-crystal-edge { color: #5b7fc0; }
-.dark .xmas-crystal-edge { color: rgba(147, 197, 253, 0.35); }
-@keyframes xmas-fall {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(0, calc(var(--xmas-fall, 105vh) + 40px), 0); }
-}
-.xmas-sway {
-  display: block;
-  width: 100%;
-  height: 100%;
-  animation-name: xmas-sway;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-@keyframes xmas-sway {
-  from { transform: translateX(calc(var(--xmas-sway, 18px) * -1)); }
-  to   { transform: translateX(var(--xmas-sway, 18px)); }
-}
-.xmas-crystal {
-  display: block;
-  animation: xmas-spin var(--xmas-spin, 9s) linear infinite;
-  animation-direction: var(--xmas-spin-dir, normal);
-}
-@keyframes xmas-spin {
-  to { transform: rotate(360deg); }
-}
-/* Tree lights and star on the greeting card. */
+/* The two strings of tree lights on the greeting card, fading in turn. */
 .xmas-twinkle {
   animation: xmas-twinkle 1.8s ease-in-out infinite alternate;
 }
+.xmas-twinkle-alt { animation-direction: alternate-reverse; }
 @keyframes xmas-twinkle {
   from { opacity: 0.35; }
   to   { opacity: 1; }

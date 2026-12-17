@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency } from '@/lib/utils'
 import { getOrderDisplayStatus, getOrderStatusLabel, getOrderStatusBadgeClass } from '@/lib/order-status-display'
@@ -48,9 +49,9 @@ const PAGE_SIZE = 25
 
 export default function MyOrdersPage() {
     const { dbUser } = useAuth()
-    const [orders, setOrders] = useState<OrderWithComplaints[]>([])
+    const [orders, setOrders] = useRemembered<OrderWithComplaints[]>(dbUser?.id, 'my-orders', [])
 
-    const [isLoading, setIsLoading] = useState(true)
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'my-orders'))
     const [searchQuery, setSearchQuery] = useState('')
     const [networkFilter, setNetworkFilter] = useState('All')
     const [statusFilter, setStatusFilter] = useState('All')

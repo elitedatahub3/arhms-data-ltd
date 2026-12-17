@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from '@/components/intent-link'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { usePageAccess } from '@/hooks/use-page-access'
 import { supabase } from '@/lib/supabase'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -74,24 +75,28 @@ export default function DashboardPage() {
     const { dbUser, isSubAgent } = useAuth()
     const festive = useFestive()
     const { isPageAccessible } = usePageAccess()
-    const [stats, setStats] = useState<DashboardStats | null>(null)
-    const [isLoading, setIsLoading] = useState(true)
-    const [shopStatus, setShopStatus] = useState<ShopStatus>({
+    const [stats, setStats] = useRemembered<DashboardStats | null>(dbUser?.id, 'home-stats', null)
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'home-stats'))
+    const [shopStatus, setShopStatus] = useRemembered<ShopStatus>(dbUser?.id, 'home-shop', {
         isLoading: true, hasShop: false, hasPricingConfigured: false, isApproved: false
     })
     const DEALER_FEATURE_LAUNCH = new Date('2026-05-29T00:00:00Z')
     const isNewUser = dbUser?.created_at ? new Date(dbUser.created_at) >= DEALER_FEATURE_LAUNCH : false
     const [dealerPromoEnabled, setDealerPromoEnabled] = useState(false)
-    const showDealerModal = dbUser?.role === 'customer' && !(dbUser as any)?.dealer_claimed_at && isNewUser && dealerPromoEnabled
+    const couldClaimDealer = dbUser?.role === 'customer' && !(dbUser as any)?.dealer_claimed_at && isNewUser
+    const showDealerModal = couldClaimDealer && dealerPromoEnabled
     const dealerExpiresAt = (dbUser as any)?.dealer_expires_at as string | null
 
 
+    // Only asked for accounts the offer is for; for everyone else it was a server
+    // call on every visit whose answer was thrown away.
     useEffect(() => {
+        if (!couldClaimDealer) return
         fetch('/api/admin-settings?keys=dealer_promo_enabled')
             .then(r => r.ok ? r.json() : null)
             .then(d => { if (d) setDealerPromoEnabled(d.dealer_promo_enabled === 'true') })
             .catch(() => {})
-    }, [])
+    }, [couldClaimDealer])
 
     useEffect(() => {
         if (dbUser) {
@@ -172,8 +177,10 @@ export default function DashboardPage() {
         // --- Stage 2: Shop exists — lock in hasShop:true with defaults ---
         const isApproved = shop.approval_status === 'approved'
 
-        // Show dashboard immediately so users see it even if stats take time
-        setShopStatus({
+        // Show dashboard immediately so users see it even if stats take time. If this
+        // shop's figures are already up from the last visit, leave them until the new
+        // ones land rather than dropping to zeros.
+        setShopStatus(prev => prev.hasShop && prev.shopId === shop.id ? prev : {
             isLoading: false,
             hasShop: true,
             hasPricingConfigured: false,

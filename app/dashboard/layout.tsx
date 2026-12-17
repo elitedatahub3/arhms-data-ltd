@@ -17,6 +17,7 @@ import { useUI } from '@/contexts/ui-context'
 import { AiAssistant } from '@/components/dashboard/ai-assistant/ai-assistant'
 import { SuspendedAccount } from '@/components/dashboard/SuspendedAccount'
 import { CopyrightFooter } from '@/components/CopyrightFooter'
+import { InstantOutline } from '@/components/dashboard/instant-outline'
 import { FestiveContext } from '@/components/festive/FestiveContext'
 import { Snowfall } from '@/components/festive/Snowfall'
 
@@ -206,9 +207,11 @@ export default function DashboardLayout({
                 <DashboardHeader />
                 <div className="h-16 flex-shrink-0" />
                 <main className="p-4 pb-44 md:pb-4 lg:p-6 flex-1">
-                    <PageAccessGuard>
-                        {children}
-                    </PageAccessGuard>
+                    <InstantOutline>
+                        <PageAccessGuard>
+                            {children}
+                        </PageAccessGuard>
+                    </InstantOutline>
                 </main>
                 <CopyrightFooter className="bg-background/60" />
             </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from '@/components/intent-link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -93,12 +94,13 @@ export default function ShopOverviewPage() {
     const withdrawHref = isSubAgent ? '/dashboard/sub' : '/dashboard/shop/withdraw'
     const ussdHref = isSubAgent ? '/dashboard/sub/ussd' : '/dashboard/shop/ussd'
     const router = useRouter()
-    const [shop, setShop] = useState<ShopProfile | null>(null)
-    const [wallet, setWallet] = useState<ShopWallet | null>(null)
-    const [stats, setStats] = useState<ShopStats | null>(null)
-    const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([])
-    const [filter, setFilter] = useState<'today' | '7d' | '30d' | 'all'>('today')
-    const [loading, setLoading] = useState(true)
+    // The filter is remembered with the figures, so they always match its label.
+    const [shop, setShop] = useRemembered<ShopProfile | null>(dbUser?.id, 'shop-profile', null)
+    const [wallet, setWallet] = useRemembered<ShopWallet | null>(dbUser?.id, 'shop-wallet', null)
+    const [stats, setStats] = useRemembered<ShopStats | null>(dbUser?.id, 'shop-stats', null)
+    const [recentOrders, setRecentOrders] = useRemembered<RecentOrder[]>(dbUser?.id, 'shop-orders', [])
+    const [filter, setFilter] = useRemembered<'today' | '7d' | '30d' | 'all'>(dbUser?.id, 'shop-filter', 'today')
+    const [loading, setLoading] = useState(() => !hasPageMemory(dbUser?.id, 'shop-stats'))
     // Set when the shop lookup itself failed — never conflated with "no shop yet".
     const [loadError, setLoadError] = useState<string | null>(null)
     // The server could not authenticate this browser even after a token refresh —

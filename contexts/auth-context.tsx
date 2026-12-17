@@ -5,7 +5,7 @@ import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { installAuthFetch } from '@/lib/auth-fetch'
 import { User as DBUser } from '@/types/supabase'
-import { useRouter } from 'next/navigation'
+import { clearPageMemory } from '@/lib/page-memory'
 
 // Same-origin /api/ calls also carry the session token — see lib/auth-fetch.ts.
 installAuthFetch()
@@ -58,7 +58,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = useState(true)
     const lastActivityRef = useRef(Date.now())
     const userIdRef = useRef<string | undefined>(undefined)
-    const router = useRouter()
 
     useEffect(() => {
         userIdRef.current = user?.id
@@ -317,8 +316,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null)
         setDbUser(null)
         setSession(null)
-        router.push('/auth/login')
-    }, [router])
+        clearPageMemory()
+        // A full load, not router.push: the router remembers pages for a few minutes
+        // (staleTimes in next.config.ts), and nothing may outlive the account.
+        window.location.assign('/auth/login')
+    }, [])
 
     // Track user activity.
     // Written to a ref, never to state: these events fire on every scroll frame
@@ -354,17 +356,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const checkInactivity = setInterval(() => {
             if (Date.now() - lastActivityRef.current > INACTIVITY_TIMEOUT) {
                 console.log('User inactive for 30 minutes, redirecting to home...')
-                // Sign out and redirect to home page
-                supabase.auth.signOut()
+                // Sign out and redirect to home page. A full load, as in signOut above,
+                // once the session is really gone.
+                clearInterval(checkInactivity)
+                clearPageMemory()
+                supabase.auth.signOut().finally(() => window.location.assign('/'))
                 setUser(null)
                 setDbUser(null)
                 setSession(null)
-                router.push('/')
             }
         }, 60000) // Check every minute
 
         return () => clearInterval(checkInactivity)
-    }, [userId, router])
+    }, [userId])
 
     // Handle tab visibility and session stale check.
     // No reload: a phone coming back from the app switcher used to hard-reload

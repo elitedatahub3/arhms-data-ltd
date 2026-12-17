@@ -7,7 +7,7 @@ export function Bauble({ className, string = 34, small = false }: { className?: 
     return (
         <span aria-hidden="true" className={cn('pointer-events-none absolute xmas-swing flex flex-col items-center', className)}>
             <span className="w-px bg-gradient-to-b from-[#d4a017] to-[#b8860b]" style={{ height: string }} />
-            <svg viewBox="0 0 32 38" className={cn(small ? 'w-5 h-6' : 'w-7 h-[34px]', '-mt-px drop-shadow-[0_4px_6px_rgba(30,58,138,0.35)]')}>
+            <svg viewBox="0 0 32 38" className={cn(small ? 'w-5 h-6' : 'w-7 h-[34px]', '-mt-px')}>
                 <defs>
                     <radialGradient id={`bauble-${id}`} cx="0.35" cy="0.35" r="0.75">
                         <stop offset="0" stopColor="#93c5fd" />
@@ -41,7 +41,7 @@ export function HangingStar({ className, string = 22, small = false }: { classNa
     return (
         <span aria-hidden="true" className={cn('pointer-events-none absolute xmas-swing xmas-swing-slow flex flex-col items-center', className)}>
             <span className="w-px bg-gradient-to-b from-[#d4a017] to-[#b8860b]" style={{ height: string }} />
-            <svg viewBox="0 0 28 28" className={cn(small ? 'w-5 h-5' : 'w-7 h-7', '-mt-1 drop-shadow-[0_3px_5px_rgba(138,101,8,0.4)]')}>
+            <svg viewBox="0 0 28 28" className={cn(small ? 'w-5 h-5' : 'w-7 h-7', '-mt-1')}>
                 <defs>
                     <linearGradient id={`star-${id}`} x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0" stopColor="#fff3c4" />

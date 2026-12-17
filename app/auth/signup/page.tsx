@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { InstantLogo } from '@/components/InstantLogo'
-import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,7 +31,6 @@ export default function SignupPage() {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [lockoutMinutes, setLockoutMinutes] = useState<number | null>(null)
     const { signUp } = useAuth()
-    const router = useRouter()
     const [guestUrl, setGuestUrl] = useState('https://arhmsgh.com/shop/demo')
 
     useEffect(() => {
@@ -113,7 +111,9 @@ export default function SignupPage() {
                 toast.success('Account created! logging in...')
                 // Keep the spinner up while /dashboard loads — clearing it here
                 // makes a successful sign-up look like the button did nothing.
-                router.push('/dashboard')
+                // A full load, so a signed-out redirect the router remembered for
+                // /dashboard cannot send the new user back to login.
+                window.location.assign('/dashboard')
                 return
             }
 

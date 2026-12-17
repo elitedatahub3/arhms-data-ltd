@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/auth-context'
+import { hasPageMemory, useRemembered } from '@/lib/page-memory'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { ShoppingCart, CheckCircle2, Clock, Truck, Star, Banknote } from 'lucide-react'
@@ -23,7 +24,7 @@ interface TodayData {
 
 export function TodaysOrdersSummary({ data }: { data?: TodayData } = {}) {
     const { dbUser } = useAuth()
-    const [stats, setStats] = useState<TodayOrderStats>({
+    const [stats, setStats] = useRemembered<TodayOrderStats>(dbUser?.id, 'home-today', {
         totalCount: 0,
         completed: { count: 0, gb: 0, amount: 0 },
         pending: { count: 0, gb: 0, amount: 0 },
@@ -31,7 +32,7 @@ export function TodaysOrdersSummary({ data }: { data?: TodayData } = {}) {
         afa: { count: 0, amount: 0 },
         totalSpent: 0
     })
-    const [isLoading, setIsLoading] = useState(true)
+    const [isLoading, setIsLoading] = useState(() => !hasPageMemory(dbUser?.id, 'home-today'))
 
     useEffect(() => {
         if (!dbUser) return
