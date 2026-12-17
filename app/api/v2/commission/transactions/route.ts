@@ -36,8 +36,8 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit
 
     const source = searchParams.get('source')
-    if (source && !['airtime', 'utility'].includes(source)) {
-        return apiError(400, 'source must be "airtime" or "utility"')
+    if (source && !['airtime', 'utility', 'bundle'].includes(source)) {
+        return apiError(400, 'source must be "airtime", "utility" or "bundle"')
     }
 
     let query = (supabase.from('commission_transactions') as any)

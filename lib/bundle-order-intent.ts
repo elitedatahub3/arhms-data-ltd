@@ -93,10 +93,26 @@ export interface PricedCatalogResult {
     error?: string
 }
 
+/**
+ * How an order is priced: a markup tier, or `commission` for the Commission
+ * Services API, which sells at face value and pays the partner a share of what
+ * the provider gave us instead of charging them a markup (lib/commission-earning.ts).
+ */
+export type BundlePricing = BundlePriceTier | 'commission'
+
+function priceFor(bundle: KfBundle, pricing: BundlePricing, settings: BundleSettings): { cost: number; markup: number; total: number } {
+    if (pricing !== 'commission') return priceBundle(bundle.amount, pricing, parseMarkupSettings(settings))
+    const cost = Math.round(bundle.amount * 100) / 100
+    // Face value, never below cost. On KingFlexy they are equal, so markup is 0 and
+    // our margin is KingFlexy's commission; on Datagod the gap IS the commission.
+    const total = Math.max(Math.round((bundle.faceAmount ?? bundle.amount) * 100) / 100, cost)
+    return { cost, markup: Math.round((total - cost) * 100) / 100, total }
+}
+
 /** What a buyer sees: our prices for their tier, never KingFlexy's cost or keys. */
 export async function getPricedCatalog(
     network: BundleNetwork,
-    tier: BundlePriceTier,
+    tier: BundlePricing,
     settings: BundleSettings
 ): Promise<PricedCatalogResult> {
     if (!isBundleNetworkEnabled(settings, network)) {
@@ -105,7 +121,6 @@ export async function getPricedCatalog(
     const res = await getProviderCatalog(resolveBundleProvider(settings, network), network)
     if (!res.success) return { ok: false, status: 502, error: res.error }
 
-    const markup = parseMarkupSettings(settings)
     return {
         ok: true,
         catalog: {
@@ -119,7 +134,7 @@ export async function getPricedCatalog(
                 family: b.family,
                 familyLabel: b.familyLabel,
                 validity: b.validity,
-                price: priceBundle(b.amount, tier, markup).total,
+                price: priceFor(b, tier, settings).total,
             })),
         },
     }
@@ -137,7 +152,7 @@ export interface BundleIntent {
     network: BundleNetwork
     phone: string
     bundle: KfBundle
-    tier: BundlePriceTier
+    tier: BundlePricing
     cost: number
     markup: number
     totalPaid: number
@@ -155,7 +170,7 @@ export interface BundleIntentResult {
 export async function buildBundleIntent(
     input: BundleIntentInput,
     settings: BundleSettings,
-    tier: BundlePriceTier
+    tier: BundlePricing
 ): Promise<BundleIntentResult> {
     if (!isBundleNetwork(input.network)) {
         return { ok: false, status: 400, error: 'Choose MTN, Telecel or AirtelTigo.' }
@@ -205,7 +220,7 @@ export async function buildBundleIntent(
         return { ok: false, status: 404, error: 'That bundle is no longer available. Please refresh and choose again.' }
     }
 
-    const price = priceBundle(bundle.amount, tier, parseMarkupSettings(settings))
+    const price = priceFor(bundle, tier, settings)
 
     return {
         ok: true,

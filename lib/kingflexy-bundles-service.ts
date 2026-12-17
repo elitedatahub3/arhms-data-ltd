@@ -160,6 +160,12 @@ export interface KfBundle {
     packId: string | null
     /** What KingFlexy charges us. Their `price` always equals this. */
     amount: number
+    /**
+     * The bundle's face value, when the provider sells to us below it (Datagod's
+     * face_amount). Absent means face value equals `amount`, as on KingFlexy. The
+     * Commission API sells at this price; the gap to `amount` is our commission.
+     */
+    faceAmount?: number | null
     size: string
     plan: string | null
     family: string

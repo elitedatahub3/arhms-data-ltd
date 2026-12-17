@@ -5,10 +5,11 @@ import {
 } from '@/lib/api-auth'
 import { BUNDLE_NETWORKS, isBundleNetwork, type BundleNetwork } from '@/lib/kingflexy-bundles-service'
 import { BUNDLE_NETWORK_LABEL, getPricedCatalog } from '@/lib/bundle-order-intent'
-import { BUNDLES_API_CLOSED_MESSAGE, loadBundleApiContext } from '@/lib/bundle-api'
+import { BUNDLES_API_CLOSED_MESSAGE, BUNDLES_API_PRICING, loadBundleApiContext } from '@/lib/bundle-api'
+import { commissionSharePercent } from '@/lib/commission-earning'
 
 /**
- * Standard Bundles catalogue, priced for THIS caller.
+ * Standard Bundles catalogue at face value. Commission Services key, like bills.
  *
  * The only way for a partner to learn a `bundle_key`. Keys are opaque and can
  * change when an admin switches a network's provider, so integrators must read
@@ -21,13 +22,13 @@ export async function GET(request: NextRequest) {
     const startTime = Date.now()
     const ip = getClientIp(request)
 
-    const auth = await validateApiKey(request, { version: 'v2', kind: 'standard' })
+    const auth = await validateApiKey(request, { version: 'v2', kind: 'commission' })
     if (isApiError(auth)) {
         logApiRequest({ apiKeyId: null, userId: null, endpoint: ENDPOINT, method: 'GET', statusCode: (auth as any).status, responseTimeMs: Date.now() - startTime, ip, errorMessage: 'Auth failed' })
         return auth
     }
 
-    const limited = await enforceRateLimit(auth, 'balance')
+    const limited = await enforceRateLimit(auth, 'billers')
     if (limited) return limited
 
     const { userId, apiKeyId, supabase } = auth
@@ -40,14 +41,17 @@ export async function GET(request: NextRequest) {
         return apiError(400, `Invalid network. Must be one of: ${BUNDLE_NETWORKS.join(', ')}`)
     }
 
-    const ctx = await loadBundleApiContext(supabase, userId)
+    const ctx = await loadBundleApiContext(supabase)
     if (!ctx.open) {
         log(503, 'Bundles API closed')
         return apiError(503, BUNDLES_API_CLOSED_MESSAGE)
     }
 
     const networks: BundleNetwork[] = filter ? [filter as BundleNetwork] : [...BUNDLE_NETWORKS]
-    const results = await Promise.all(networks.map(n => getPricedCatalog(n, ctx.tier, ctx.settings)))
+    const [results, sharePercent] = await Promise.all([
+        Promise.all(networks.map(n => getPricedCatalog(n, BUNDLES_API_PRICING, ctx.settings))),
+        commissionSharePercent(supabase),
+    ])
 
     const failed = results.find(r => !r.ok)
     if (failed && networks.length === 1) {
@@ -78,5 +82,11 @@ export async function GET(request: NextRequest) {
     })
 
     log(200)
-    return apiSuccessV2({ currency: 'GHS', networks: out })
+    return apiSuccessV2({
+        currency: 'GHS',
+        // Your cut of what the provider pays us on each completed order, credited to
+        // your commission wallet. Not a percentage of the price.
+        commission_share_percent: sharePercent,
+        networks: out,
+    })
 }

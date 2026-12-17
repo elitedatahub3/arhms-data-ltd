@@ -13,6 +13,7 @@
 import { createServerClient } from '@/lib/supabase'
 import { sendPushToUser } from '@/lib/web-push'
 import { creditShopBundleProfit } from '@/lib/bundle-shop'
+import { creditBundleCommissionForOrder } from '@/lib/commission-earning'
 
 export type BundleFinalStatus = 'processing' | 'completed' | 'failed' | 'refunded'
 
@@ -189,6 +190,10 @@ export async function finalizeBundleOrder(params: FinalizeBundleOrderParams): Pr
     if (finalStatus === 'completed') {
         await creditShopBundleProfit(supabase, existing, partiallyRefunded || Number(existing.refunded_amount || 0))
             .catch(e => console.error('[BundleCompletion] Shop profit credit failed (non-fatal):', e))
+        // Commission API orders: the partner's share of the provider's commission.
+        // Re-reads the row (kf_commission and refunded_amount were just written),
+        // pays once, never throws.
+        if (existing.api_key_id) await creditBundleCommissionForOrder({ orderId, supabase })
     }
 
     // A refund that was already given earlier must not be announced again when a

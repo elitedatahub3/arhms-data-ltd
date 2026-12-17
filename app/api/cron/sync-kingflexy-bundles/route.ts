@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { runBundleSweep } from '@/lib/bundle-sweep'
+import { retryUncreditedBundleCommissions } from '@/lib/commission-earning'
 
 /**
  * Reconciles KingFlexy Standard Bundle orders ONLY (bundle_orders.provider = 'kingflexy').
@@ -20,7 +21,9 @@ export async function GET(request: NextRequest) {
     }
     try {
         const results = await runBundleSweep('kingflexy')
-        return NextResponse.json({ success: true, ...results })
+        // Commission API partners' bundle earnings a settle could not pay at the time.
+        const commissionRetried = await retryUncreditedBundleCommissions()
+        return NextResponse.json({ success: true, ...results, commissionRetried })
     } catch (err: any) {
         console.error('[CronKfBundles] Unexpected error:', err)
         return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })

@@ -103,7 +103,7 @@ const KEY_META: Record<KeyKind, { title: string; blurb: string; empty: string; i
     commission: {
         title: 'Commission Services Key',
         blurb: 'For utility bill endpoints. Pay bills at face value and earn a share of the platform commission, credited to your Commission Wallet.',
-        empty: 'Generate a commission key to start earning on bill payments. No shop required.',
+        empty: 'Generate a commission key to start earning on bill payments and Standard Bundles. No shop required.',
         icon: Coins,
     },
 }

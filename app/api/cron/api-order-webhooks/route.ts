@@ -65,7 +65,7 @@ const SOURCES: Sweepable[] = [
         // partner hears `completed` or `refunded`, never a `failed` that is about to
         // change under them.
         table: 'bundle_orders',
-        columns: 'id, reference_code, api_idempotency_key, status, network, bundle_label, validity, beneficiary_phone, total_paid, refunded_amount, api_key_id',
+        columns: 'id, reference_code, api_idempotency_key, status, network, bundle_label, validity, beneficiary_phone, total_paid, refunded_amount, commission_earned, api_key_id',
         statuses: ['completed', 'refunded'],
         build: row => ({
             event:            `bundle.${row.status}`,
@@ -79,6 +79,8 @@ const SOURCES: Sweepable[] = [
             recipient:        row.beneficiary_phone,
             price:            Number(row.total_paid ?? 0),
             refunded_amount:  row.refunded_amount == null ? null : Number(row.refunded_amount),
+            // Credited when the order completed, if the provider's commission was known by then.
+            commission_earned: row.commission_earned == null ? null : Number(row.commission_earned),
         }),
     },
 ]

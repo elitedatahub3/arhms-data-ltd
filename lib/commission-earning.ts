@@ -164,24 +164,194 @@ export async function creditCommissionForOrder(params: CreditCommissionParams): 
 }
 
 /**
- * What a completed order actually paid the partner, for GET /utilities/orders.
- * Null until the order completes and the credit lands.
+ * What a completed order actually paid the partner, for GET /utilities/orders and
+ * GET /bundles/orders. Null until the order completes and the credit lands.
  */
 export async function commissionEarnedFor(
     orderId: string,
-    supabase?: Supabase
+    supabase?: Supabase,
+    source: 'utility' | 'bundle' = 'utility'
 ): Promise<number | null> {
     const db = (supabase || createServerClient()) as any
     try {
         const { data } = await db
             .from('commission_transactions')
             .select('amount')
-            .eq('source', 'utility')
+            .eq('source', source)
             .eq('order_id', orderId)
             .maybeSingle()
 
         return data ? Number((data as any).amount) : null
     } catch {
         return null
+    }
+}
+
+/**
+ * What we earned on a completed Standard Bundle order sold at face value through
+ * the Commission API, or null if we do not know it yet.
+ *
+ *  - Datagod sells to us below face value, so markup_amount (face − our cost) IS
+ *    the commission, known the moment the order is priced.
+ *  - KingFlexy sells at face value (markup 0) and reports its commission when the
+ *    order completes, stored in kf_commission. Null there means not reported yet.
+ *
+ * A multi-part (Special) bundle that was only partly delivered refunded part of the
+ * price, so only the delivered share earns.
+ */
+function bundleProviderCommission(order: any): number | null {
+    const markup = Number(order.markup_amount) || 0
+    const kf = order.kf_commission == null ? null : Number(order.kf_commission)
+    const isKingFlexy = !order.provider || order.provider === 'kingflexy'
+    if (isKingFlexy && (kf == null || !Number.isFinite(kf))) return null
+
+    const gross = markup + (Number.isFinite(kf) ? (kf as number) : 0)
+    const total = Number(order.total_paid) || 0
+    const refunded = Number(order.refunded_amount) || 0
+    if (total <= 0) return 0
+    const delivered = Math.max(0, Math.min(1, (total - refunded) / total))
+    return round2(gross * delivered)
+}
+
+/**
+ * Pays a Commission Services partner their share of a completed Standard Bundle
+ * order. Same contract as creditCommissionForOrder: never throws, pays once (the
+ * bundle_orders.commission_credited_at claim is the mutex), and leaves the order
+ * creditable when the provider's figure is not in yet.
+ *
+ * Called from finalizeBundleOrder on every completed settle, and retried by
+ * retryUncreditedBundleCommissions from the bundle sync crons.
+ */
+export async function creditBundleCommissionForOrder(params: CreditCommissionParams): Promise<void> {
+    const { orderId } = params
+    const supabase = (params.supabase || createServerClient()) as any
+
+    try {
+        if (!orderId) return
+
+        const { data: order } = await supabase
+            .from('bundle_orders')
+            .select('*')
+            .eq('id', orderId)
+            .maybeSingle()
+
+        if (!order?.id || !order?.user_id) return
+        if (order.status !== 'completed') return
+        // Only orders placed through the Commission API, at face value, earn.
+        if (!order.api_key_id || order.price_tier !== 'commission') return
+        if (order.commission_credited_at) return
+
+        const { data: keyRow } = await supabase
+            .from('api_keys')
+            .select('kind')
+            .eq('id', order.api_key_id)
+            .maybeSingle()
+        if (!keyRow || keyRow.kind !== 'commission') return
+
+        const pct = await commissionSharePercent(supabase)
+        if (pct <= 0) return
+
+        const providerCommission = bundleProviderCommission(order)
+        if (providerCommission == null) {
+            console.warn(`[Commission] ${order.reference_code}: no provider commission recorded yet — not crediting.`)
+            return
+        }
+        const share = round2(providerCommission * (pct / 100))
+        if (share <= 0) {
+            // Known and nothing due (e.g. KingFlexy reported 0). Close the latch so
+            // the retry sweep stops picking this order up.
+            await supabase
+                .from('bundle_orders')
+                .update({ commission_credited_at: new Date().toISOString(), commission_earned: 0 })
+                .eq('id', orderId)
+                .is('commission_credited_at', null)
+                .then(() => {}, () => {})
+            return
+        }
+
+        // ── Claim, then credit ────────────────────────────────────────────────
+        // commission_earned rides on the claim, so the row always says what was paid.
+        const { data: claim } = await supabase
+            .from('bundle_orders')
+            .update({ commission_credited_at: new Date().toISOString(), commission_earned: share })
+            .eq('id', orderId)
+            .is('commission_credited_at', null)
+            .select('id')
+            .maybeSingle()
+        if (!claim) return
+
+        const { error: creditError } = await supabase.rpc('credit_commission_wallet_balance', {
+            p_user_id: order.user_id,
+            p_amount: share,
+        })
+        if (creditError) {
+            console.error('[Commission] CRITICAL: bundle credit failed for', order.reference_code, creditError)
+            await supabase
+                .from('bundle_orders')
+                .update({ commission_credited_at: null, commission_earned: null })
+                .eq('id', orderId)
+                .then(() => {}, () => {})
+            return
+        }
+
+        // ── Ledger row ────────────────────────────────────────────────────────
+        // 'bundle' needs migration 20261216000000 (source CHECK). Without it this
+        // insert fails, but the credit above already landed and stays.
+        try {
+            const { data: wallet } = await supabase
+                .from('commission_wallets')
+                .select('id')
+                .eq('owner_id', order.user_id)
+                .maybeSingle()
+
+            if (wallet?.id) {
+                const { error: ledgerError } = await supabase.from('commission_transactions').insert({
+                    wallet_id:   wallet.id,
+                    user_id:     order.user_id,
+                    source:      'bundle',
+                    order_id:    order.id,
+                    amount:      share,
+                    description: `Commission on ${order.network} ${order.bundle_label} bundle to ${order.beneficiary_phone}`,
+                    reference:   order.reference_code ?? null,
+                })
+                if (ledgerError) console.error('[Commission] Bundle ledger row failed (non-fatal):', ledgerError.message)
+            }
+        } catch (e) {
+            console.error('[Commission] Bundle ledger row failed (non-fatal):', e)
+        }
+    } catch (e) {
+        console.error('[Commission] Unexpected bundle error:', e)
+    }
+}
+
+/**
+ * Catches bundle commissions a settle could not pay at the time: a credit RPC that
+ * failed, or a completion that ran before this code shipped. Bounded so it stays a
+ * cheap add-on to the sync crons.
+ */
+export async function retryUncreditedBundleCommissions(supabase?: Supabase): Promise<number> {
+    const db = (supabase || createServerClient()) as any
+    try {
+        const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+        const { data: rows, error } = await db
+            .from('bundle_orders')
+            .select('id')
+            .eq('status', 'completed')
+            .eq('price_tier', 'commission')
+            .not('api_key_id', 'is', null)
+            .is('commission_credited_at', null)
+            // Only orders whose commission is known: a KingFlexy order still waiting
+            // for its figure would otherwise fill every batch for a week.
+            .or('kf_commission.not.is.null,markup_amount.gt.0')
+            .gte('updated_at', since)
+            .order('updated_at', { ascending: true })
+            .limit(20)
+        if (error) return 0
+        for (const row of (rows as any[]) || []) {
+            await creditBundleCommissionForOrder({ orderId: row.id, supabase: db })
+        }
+        return ((rows as any[]) || []).length
+    } catch {
+        return 0
     }
 }

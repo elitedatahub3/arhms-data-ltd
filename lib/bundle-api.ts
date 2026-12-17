@@ -1,36 +1,28 @@
 /**
  * What every /api/v2/bundles/* route needs before it can answer: the bundle
- * settings, whether the API surface is open, and the caller's price tier.
+ * settings and whether the API surface is open.
+ *
+ * Standard Bundles on the API are a Commission Services product, like bills: sold
+ * at face value (pricing 'commission' in lib/bundle-order-intent.ts) and paying the
+ * partner a share of the provider's commission when the order completes
+ * (creditBundleCommissionForOrder in lib/commission-earning.ts).
  *
  * Validation, pricing and dispatch are NOT here. They stay in
- * lib/bundle-order-intent.ts so the API charges exactly what the dashboard,
- * MoMo and storefront channels charge for the same bundle.
+ * lib/bundle-order-intent.ts, shared with every other channel.
  */
-import { resolveBundleTier, type BundlePriceTier } from '@/lib/bundle-pricing'
 import { isBundlesApiOpen, loadBundleSettings, type BundleSettings } from '@/lib/bundle-order-intent'
 
 export const BUNDLES_API_CLOSED_MESSAGE = 'Standard Bundles are not available on the API right now.'
 
+/** The price every API bundle order is charged at. */
+export const BUNDLES_API_PRICING = 'commission' as const
+
 export interface BundleApiContext {
     open: boolean
     settings: BundleSettings
-    tier: BundlePriceTier
-    userRow: any
 }
 
-export async function loadBundleApiContext(supabase: any, userId: string): Promise<BundleApiContext> {
-    const [settings, userResult] = await Promise.all([
-        loadBundleSettings(supabase),
-        // '*' so this keeps working whether or not is_api_user has reached the database.
-        supabase.from('users').select('*').eq('id', userId).single(),
-    ])
-    const userRow = userResult?.data ?? null
-    return {
-        open: isBundlesApiOpen(settings),
-        settings,
-        // validateApiKey only admits API users (and admins) with a standard key, so
-        // this is the `api` markup for every partner.
-        tier: resolveBundleTier(userRow),
-        userRow,
-    }
+export async function loadBundleApiContext(supabase: any): Promise<BundleApiContext> {
+    const settings = await loadBundleSettings(supabase)
+    return { open: isBundlesApiOpen(settings), settings }
 }

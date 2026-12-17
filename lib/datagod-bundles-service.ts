@@ -258,6 +258,7 @@ function addSpecialBundles(network: BundleNetwork, bundles: DgBundle[], families
         value: null,
         packId: null,
         amount: Math.round(base.amount * n * 100) / 100,
+        faceAmount: Math.round((base.faceAmount ?? base.amount) * n * 100) / 100,
         size: specialSizeLabel(base.size, n),
         plan: null,
         family: SPECIAL_FAMILY,
@@ -291,10 +292,14 @@ function normaliseCatalog(network: BundleNetwork, d: any): DgCatalog {
             // Two rows deriving one id would make purchase ambiguous: keep the first.
             if (seen.has(dgBundleId)) continue
             seen.add(dgBundleId)
+            // Face value is what the Commission API charges. Never below our cost:
+            // a missing or odd face_amount falls back to pay_amount (no commission).
+            const face = Number(b?.face_amount ?? 0)
             bundles.push({
                 value: null,
                 packId: null,
                 amount,
+                faceAmount: face >= amount ? Math.round(face * 100) / 100 : amount,
                 size,
                 plan: null,
                 family,

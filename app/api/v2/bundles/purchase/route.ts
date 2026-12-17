@@ -8,10 +8,14 @@ import { generateReferenceCode } from '@/lib/utils'
 import { sendPushToAdmins } from '@/lib/web-push'
 import { buildBundleIntent, bundleOrderColumns } from '@/lib/bundle-order-intent'
 import { triggerBundleDispatch, BUNDLES_ADMIN_PATH } from '@/lib/bundle-dispatcher'
-import { BUNDLES_API_CLOSED_MESSAGE, loadBundleApiContext } from '@/lib/bundle-api'
+import { BUNDLES_API_CLOSED_MESSAGE, BUNDLES_API_PRICING, loadBundleApiContext } from '@/lib/bundle-api'
+import { commissionSharePercent } from '@/lib/commission-earning'
 
 /**
- * Buy a Standard Bundle from the partner's wallet.
+ * Buy a Standard Bundle from the partner's wallet. Commission Services key.
+ *
+ * Charged at face value; the partner's earning is a share of the provider's
+ * commission, credited when the order completes (lib/commission-earning.ts).
  *
  * The same steps as app/api/bundles/create/route.ts (price server-side through
  * buildBundleIntent, deduct atomically, record, dispatch in the background), with
@@ -33,13 +37,13 @@ export async function POST(request: NextRequest) {
     const startTime = Date.now()
     const ip = getClientIp(request)
 
-    const auth = await validateApiKey(request, { version: 'v2', kind: 'standard' })
+    const auth = await validateApiKey(request, { version: 'v2', kind: 'commission' })
     if (isApiError(auth)) {
         logApiRequest({ apiKeyId: null, userId: null, endpoint: ENDPOINT, method: 'POST', statusCode: (auth as any).status, responseTimeMs: Date.now() - startTime, ip, errorMessage: 'Auth failed' })
         return auth
     }
 
-    const limited = await enforceRateLimit(auth, 'purchase')
+    const limited = await enforceRateLimit(auth, 'pay')
     if (limited) return limited
 
     const { userId, apiKeyId, userRole, supabase } = auth
@@ -87,7 +91,7 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    const ctx = await loadBundleApiContext(db, userId)
+    const ctx = await loadBundleApiContext(db)
     if (!ctx.open) {
         log(503, 'Bundles API closed')
         return apiError(503, BUNDLES_API_CLOSED_MESSAGE)
@@ -96,7 +100,7 @@ export async function POST(request: NextRequest) {
     const built = await buildBundleIntent(
         { network, bundleKey: bundle_key, phone: String(recipient).replace(/\s+/g, '') },
         ctx.settings,
-        ctx.tier
+        BUNDLES_API_PRICING
     )
     if (!built.ok) {
         log(built.status || 400, built.error)
@@ -211,6 +215,8 @@ export async function POST(request: NextRequest) {
         url:   BUNDLES_ADMIN_PATH,
     }).catch(() => {}))
 
+    const sharePercent = await commissionSharePercent(supabase)
+
     log(201)
     return apiSuccessV2({
         reference:   referenceCode,
@@ -221,6 +227,9 @@ export async function POST(request: NextRequest) {
         validity:    intent.bundle.validity,
         recipient:   intent.phone,
         price:       intent.totalPaid,
+        // What the partner will earn once the order completes, as a share of the
+        // provider's commission, not what they have earned now.
+        commission_share_percent: sharePercent,
         new_balance: newBalance,
     })
 }
