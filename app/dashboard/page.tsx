@@ -37,6 +37,7 @@ import { DealerWelcomeModal } from '@/components/dashboard/DealerWelcomeModal'
 import { DealerExpiryBanner } from '@/components/dashboard/DealerExpiryBanner'
 import { useFestive } from '@/components/festive/FestiveContext'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { ChristmasGreetingCard } from '@/components/festive/ChristmasGreetingCard'
 
 interface DashboardStats {
     totalOrders: number
@@ -283,13 +284,12 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between gap-4">
                 <div>
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Dashboard</h2>
-                    <p className="text-sm font-medium text-muted-foreground mt-1">
-                        {festive
-                            ? `Merry Christmas${dbUser?.first_name ? `, ${dbUser.first_name}` : ''}! 🎄 Here's to a great season of sales.`
-                            : 'Manage your business and track your performance'}
-                    </p>
+                    <p className="text-sm font-medium text-muted-foreground mt-1">Manage your business and track your performance</p>
                 </div>
             </div>
+
+            {/* Christmas greeting — only while the admin theme is on */}
+            {festive && <ChristmasGreetingCard />}
 
             {/* Rotating Promo Hero Carousel */}
             <PromoHeroCarousel role={dbUser?.role} phoneVerified={(dbUser as any)?.phone_verified} />

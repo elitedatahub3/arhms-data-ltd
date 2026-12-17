@@ -3,30 +3,56 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-/** A six-armed snow crystal, drawn in white with a soft blue edge. */
-function Crystal() {
+/** Three snow-crystal designs, so the flakes are not all identical. */
+function Crystal({ kind }: { kind: number }) {
+    const arms = [0, 60, 120, 180, 240, 300]
     return (
-        <svg viewBox="0 0 24 24" className="xmas-crystal w-full h-full">
-            <g stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" fill="none">
-                {[0, 60, 120].map(a => (
-                    <g key={a} transform={`rotate(${a} 12 12)`}>
-                        <line x1="12" y1="2" x2="12" y2="22" />
-                        <polyline points="9.5,4.5 12,7 14.5,4.5" />
-                        <polyline points="9.5,19.5 12,17 14.5,19.5" />
+        <svg viewBox="-12 -12 24 24" className="xmas-crystal w-full h-full overflow-visible">
+            <g stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                {arms.map(a => (
+                    <g key={a} transform={`rotate(${a})`}>
+                        <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth="1.3" />
+                        {kind === 0 && (
+                            // Dendrite: two pairs of side branches
+                            <>
+                                <polyline points="-2.8,-6.4 0,-4.2 2.8,-6.4" strokeWidth="1" />
+                                <polyline points="-2.2,-9.4 0,-7.8 2.2,-9.4" strokeWidth="0.9" />
+                            </>
+                        )}
+                        {kind === 1 && (
+                            // Star plate: a diamond at each tip
+                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="0.9" fill="#ffffff" fillOpacity="0.55" />
+                        )}
+                        {kind === 2 && (
+                            // Fern: long feathery branches
+                            <>
+                                <line x1="0" y1="-3.5" x2="-3.4" y2="-6.6" strokeWidth="0.8" />
+                                <line x1="0" y1="-3.5" x2="3.4" y2="-6.6" strokeWidth="0.8" />
+                                <line x1="0" y1="-6.5" x2="-2.6" y2="-9" strokeWidth="0.8" />
+                                <line x1="0" y1="-6.5" x2="2.6" y2="-9" strokeWidth="0.8" />
+                            </>
+                        )}
                     </g>
                 ))}
+                {kind === 1 ? (
+                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="0.9" fill="#ffffff" fillOpacity="0.6" />
+                ) : (
+                    <circle r="1.5" fill="#ffffff" stroke="none" />
+                )}
             </g>
-            <circle cx="12" cy="12" r="1.8" fill="#ffffff" />
         </svg>
     )
 }
 
 /**
- * Falling snow. Pure CSS animation (see .xmas-* in globals.css): no canvas and no
- * per-frame JS, so it costs one composited transform per flake.
+ * Falling snow: crystal snowflakes that drift down like real snow.
  *
- * Three depths: small, faint, slightly blurred flakes far away; bright glowing
- * orbs in the middle; and a few crystals up close that turn as they fall.
+ * Each flake has three independent CSS animations, so no two move alike:
+ * - .xmas-flake    falls straight down at its own steady speed,
+ * - .xmas-sway     drifts left and right, easing at each end,
+ * - .xmas-crystal  turns slowly.
+ * Small flakes are further away: slower, fainter and slightly soft. Pure CSS,
+ * no canvas and no per-frame JS.
  *
  * Renders nothing on the server and nothing for users who ask for reduced motion.
  * The global reduced-motion rule in globals.css would only shorten the animation,
@@ -52,7 +78,7 @@ export function Snowfall({
     useEffect(() => {
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
         const small = window.innerWidth < 640
-        setFlakes(count ?? (scoped ? (small ? 16 : 24) : (small ? 22 : 36)))
+        setFlakes(count ?? (scoped ? (small ? 14 : 22) : (small ? 20 : 32)))
     }, [count, scoped])
 
     if (!flakes) return null
@@ -74,29 +100,46 @@ export function Snowfall({
                     const x = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453
                     return x - Math.floor(x)
                 }
-                const depth = r(7)
-                const crystal = i % 6 === 0
-                const far = !crystal && depth < 0.35
-                const size = crystal ? 12 + Math.round(r(1) * 6) : far ? 3 + Math.round(r(1) * 3) : 6 + Math.round(r(1) * 6)
-                // Near flakes fall faster, far ones drift slowly.
-                const duration = crystal ? 10 + r(2) * 6 : far ? 16 + r(2) * 8 : 10 + r(2) * 7
+                const depth = r(1) // 0 = far, 1 = near
+                const size = Math.round(8 + depth * 14) // 8–22px
+                const fallSecs = 16 - depth * 7 + r(2) * 3 // near flakes fall faster
+                const swaySecs = 2.8 + r(3) * 2.4
+                const spinSecs = 6 + r(4) * 8
+                const spinDir = r(8) > 0.5 ? 'normal' : 'reverse'
                 return (
                     <span
                         key={i}
-                        className={cn('xmas-flake', crystal ? 'xmas-flake-crystal' : far ? 'xmas-flake-far' : 'xmas-flake-orb')}
+                        className="xmas-flake"
                         style={{
-                            left: `${(r(3) * 100).toFixed(2)}%`,
+                            left: `${(r(5) * 100).toFixed(2)}%`,
                             width: size,
                             height: size,
-                            opacity: far ? 0.45 + r(4) * 0.2 : 0.75 + r(4) * 0.25,
-                            animationDuration: `${duration.toFixed(1)}s`,
+                            opacity: (0.5 + depth * 0.5).toFixed(2),
+                            filter: depth < 0.3 ? 'blur(0.5px)' : undefined,
+                            animationDuration: `${fallSecs.toFixed(1)}s`,
                             // Negative delay: the page opens mid-snowfall rather
                             // than with every flake starting at the top together.
-                            animationDelay: `-${(r(5) * duration).toFixed(1)}s`,
-                            ['--xmas-drift' as string]: `${Math.round((r(6) - 0.5) * 70)}px`,
+                            animationDelay: `-${(r(6) * fallSecs).toFixed(1)}s`,
                         } as React.CSSProperties}
                     >
-                        {crystal && <Crystal />}
+                        <span
+                            className="xmas-sway"
+                            style={{
+                                animationDuration: `${swaySecs.toFixed(1)}s`,
+                                animationDelay: `-${(r(7) * swaySecs).toFixed(1)}s`,
+                                ['--xmas-sway' as string]: `${Math.round(10 + r(9) * 22)}px`,
+                            } as React.CSSProperties}
+                        >
+                            <span
+                                className="block w-full h-full"
+                                style={{
+                                    ['--xmas-spin' as string]: `${spinSecs.toFixed(1)}s`,
+                                    ['--xmas-spin-dir' as string]: spinDir,
+                                } as React.CSSProperties}
+                            >
+                                <Crystal kind={i % 3} />
+                            </span>
+                        </span>
                     </span>
                 )
             })}

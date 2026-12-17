@@ -56,6 +56,7 @@ import { useAdminCounts } from '@/hooks/use-admin-counts'
 import { roleConfig, subAgentRoleConfig } from '@/lib/roles'
 import { shopNavItems, subShopNavItems } from '@/lib/dashboard-nav'
 import { BrandLogo } from '@/components/BrandLogo'
+import { useFestive } from '@/components/festive/FestiveContext'
 
 const userNavItems = [
     { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
@@ -135,6 +136,7 @@ const adminNavItems = [
 export function DashboardSidebar() {
     const pathname = usePathname()
     const { dbUser, isAdmin, isSubAdmin, isSubAgent, subAgentRecruitBlocked, signOut } = useAuth()
+    const festive = useFestive()
     const { isInternalSidebarOpen, closeSidebar, isCollapsed, toggleCollapse } = useUI()
     const { isPageAccessible, loading: pageAccessLoading } = usePageAccess()
     const [walletBalance, setWalletBalance] = useState(0)
@@ -349,7 +351,7 @@ export function DashboardSidebar() {
                 {/* Logo Header */}
                 <div className="h-20 flex items-center justify-between px-6 border-b border-border/50">
                     <Link href="/dashboard">
-                        <BrandLogo collapsed={isCollapsed} lightText={dbUser?.role === 'dealer'} />
+                        <BrandLogo collapsed={isCollapsed} lightText={dbUser?.role === 'dealer'} festive={festive} />
                     </Link>
                     <Button
                         variant="ghost"

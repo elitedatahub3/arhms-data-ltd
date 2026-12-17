@@ -949,49 +949,53 @@
 }
 
 /* ── Christmas theme (components/festive) ─────────────────────────────────
-   Only rendered while admin_settings.christmas_theme_enabled is 'true'. Flakes
-   are soft white discs with a faint blue ring so they read on the light
-   surfaces as well as the dark ones. Snowfall.tsx skips rendering entirely
-   under reduced motion; the swing just stops via the rule below. */
+   Only rendered while admin_settings.christmas_theme_enabled is 'true'.
+   Snowflakes are white crystals with a faint blue edge glow, so they read on
+   light surfaces as well as dark ones. Three independent animations per flake
+   (fall, sway, spin) give each its own path, like real snow. Snowfall.tsx
+   skips rendering entirely under reduced motion; the ornaments' swing just
+   stops via the rule below. */
 .xmas-flake {
   position: absolute;
-  top: -24px;
+  top: -28px;
   will-change: transform;
+  filter: drop-shadow(0 0 1px rgba(59, 130, 246, 0.6)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.85));
   animation-name: xmas-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-/* Mid-distance: a glowing orb, lit from the top left. */
-.xmas-flake-orb {
-  border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ffffff 40%, #e0f2fe 75%, #bfdbfe 100%);
-  box-shadow: 0 0 8px 1px rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(147, 197, 253, 0.6), 0 2px 4px rgba(30, 64, 175, 0.15);
+@keyframes xmas-fall {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, calc(var(--xmas-fall, 105vh) + 40px), 0); }
 }
-/* Far away: small, soft and slightly out of focus. */
-.xmas-flake-far {
-  border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(147, 197, 253, 0.5);
-  filter: blur(0.6px);
+.xmas-sway {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation-name: xmas-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
 }
-/* Up close: a crystal that turns as it falls. */
-.xmas-flake-crystal {
-  filter: drop-shadow(0 0 1px rgba(59, 130, 246, 0.55)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+@keyframes xmas-sway {
+  from { transform: translateX(calc(var(--xmas-sway, 18px) * -1)); }
+  to   { transform: translateX(var(--xmas-sway, 18px)); }
 }
 .xmas-crystal {
   display: block;
-  animation: xmas-spin 7s linear infinite;
+  animation: xmas-spin var(--xmas-spin, 9s) linear infinite;
+  animation-direction: var(--xmas-spin-dir, normal);
 }
 @keyframes xmas-spin {
   to { transform: rotate(360deg); }
 }
-/* Fall with a gentle side-to-side sway. */
-@keyframes xmas-fall {
-  0%   { transform: translate3d(0, 0, 0); }
-  25%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) * 0.25), 0); }
-  50%  { transform: translate3d(calc(var(--xmas-drift, 20px) * -0.4), calc(var(--xmas-fall, 105vh) * 0.5), 0); }
-  75%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) * 0.75), 0); }
-  100% { transform: translate3d(0, calc(var(--xmas-fall, 105vh) + 24px), 0); }
+/* Tree lights and star on the greeting card. */
+.xmas-twinkle {
+  animation: xmas-twinkle 1.8s ease-in-out infinite alternate;
+}
+@keyframes xmas-twinkle {
+  from { opacity: 0.35; }
+  to   { opacity: 1; }
 }
 .xmas-swing {
   transform-origin: top center;
