@@ -28,7 +28,7 @@ import {
 import { BrandLogo } from '@/components/BrandLogo'
 import { HeroCarousel } from '@/components/landing/HeroCarousel'
 import { Snowfall } from '@/components/festive/Snowfall'
-import { SantaHat } from '@/components/festive/SantaHat'
+import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
 import { HangingOrnaments } from '@/components/festive/HangingOrnaments'
 
@@ -148,7 +148,7 @@ export function LandingClientShell({
                                     <InstantLogo alt="ARHMS Logo" />
                                 </div>
                             </div>
-                            {festive && <SantaHat className="absolute -top-3 -right-2.5 w-8 rotate-[22deg]" />}
+                            {festive && <SantaHat style={HAT_ON_LOGO} />}
                         </div>
                         <span className="font-black text-sm sm:text-base lg:text-lg tracking-tight truncate text-[#111111] dark:text-white">
                             ARHMS <span className="hidden sm:inline" style={{ color: BRAND_BLUE }}>TECHNOLOGIES</span>

@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { useFestive } from '@/components/festive/FestiveContext'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
 import { HangingOrnaments } from '@/components/festive/HangingOrnaments'
-import { SantaHat } from '@/components/festive/SantaHat'
+import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 
 export function DashboardHeader() {
     const { dbUser, signOut, isAdmin, isSubAdmin, isSubAgent } = useAuth()
@@ -197,7 +197,7 @@ export function DashboardHeader() {
                                         {isSubAgent ? 'Sub-Agent' : currentRole.label}
                                     </span>
                                 </div>
-                                <span className="relative">
+                                <span className="relative block">
                                     <Avatar className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg border-2 border-border/50 group-hover:border-primary/50 transition-all overflow-hidden">
                                         <AvatarFallback className={cn(
                                             'bg-gradient-to-br text-white font-black text-xs flex items-center justify-center',
@@ -206,7 +206,7 @@ export function DashboardHeader() {
                                             <currentRole.icon className="w-4 h-4" />
                                         </AvatarFallback>
                                     </Avatar>
-                                    {festive && <SantaHat className="absolute -top-3 -right-2.5 w-8 rotate-[22deg]" />}
+                                    {festive && <SantaHat style={HAT_ON_LOGO} />}
                                 </span>
                             </Button>
                         </DropdownMenuTrigger>

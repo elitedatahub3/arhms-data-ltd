@@ -43,7 +43,7 @@ import type { AnnouncementTone } from '@/lib/announcement-tones'
 import { isUssdEnabled } from '@/lib/ussd-availability'
 import StorefrontBundles from '@/components/shop/storefront-bundles'
 import { Snowfall } from '@/components/festive/Snowfall'
-import { SantaHat } from '@/components/festive/SantaHat'
+import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
 import { Bauble, HangingStar } from '@/components/festive/HangingOrnaments'
 import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
@@ -1533,7 +1533,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                 <ShoppingCart className="w-8 h-8 text-white" />
                             </div>
                         )}
-                        {festive && <SantaHat className="absolute -top-[22px] -right-[16px] w-[68px] rotate-[22deg]" />}
+                        {festive && <SantaHat style={HAT_ON_LOGO} />}
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white drop-shadow-md mb-1.5 tracking-tight uppercase">{shop.shop_name}</h1>
                     <p className="text-white/90 text-[11px] sm:text-[13px] font-medium max-w-md mx-auto leading-tight">{shop.description}</p>

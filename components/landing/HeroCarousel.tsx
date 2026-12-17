@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { InstantLogo } from '@/components/InstantLogo'
 import { cn } from '@/lib/utils'
-import { SantaHat } from '@/components/festive/SantaHat'
+import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
 import {
     CheckCircle2,
@@ -188,7 +188,7 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                             <InstantLogo alt="ARHMS Logo" />
                         </div>
                     </div>
-                    {festive && <SantaHat className="absolute -top-6 -right-6 w-[78px] rotate-[18deg]" />}
+                    {festive && <SantaHat style={HAT_ON_LOGO} />}
                 </div>
 
                 {/* Brand name */}

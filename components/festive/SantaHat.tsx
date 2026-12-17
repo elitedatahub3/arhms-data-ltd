@@ -15,13 +15,28 @@ import { cn } from '@/lib/utils'
  * something like `absolute -top-5 -right-5 w-11 rotate-[14deg]`. It never takes
  * clicks.
  */
-export function SantaHat({ className }: { className?: string }) {
+/**
+ * How the hat is worn on a logo: the brim along the logo's top-right edge, the
+ * pompom hanging outside it. In percentages of the logo's box, so the same fit
+ * works on the 36px nav logo and the 88px hero logo alike. Use it on a hat
+ * placed inside a `relative` box the size of the logo.
+ */
+export const HAT_ON_LOGO: React.CSSProperties = {
+    position: 'absolute',
+    width: '84%',
+    top: '-18%',
+    right: '-30%',
+    transform: 'rotate(8deg)',
+}
+
+export function SantaHat({ className, style }: { className?: string; style?: React.CSSProperties }) {
     const id = useId().replace(/:/g, '')
     const u = (name: string) => `url(#${name}-${id})`
     return (
         <svg
             aria-hidden="true"
-            viewBox="0 0 120 112"
+            viewBox="0 0 120 120"
+            style={style}
             className={cn('pointer-events-none select-none overflow-visible drop-shadow-[0_4px_5px_rgba(0,0,0,0.3)]', className)}
         >
             <defs>
@@ -43,6 +58,13 @@ export function SantaHat({ className }: { className?: string }) {
                     <stop offset="0.85" stopColor="#dcdfe4" />
                     <stop offset="1" stopColor="#b9bec7" />
                 </radialGradient>
+                {/* Brim: bright on top, grey on its rolled underside, so it reads thick */}
+                <linearGradient id={`brim-${id}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#ffffff" />
+                    <stop offset="0.5" stopColor="#f4f5f7" />
+                    <stop offset="0.8" stopColor="#d5d9df" />
+                    <stop offset="1" stopColor="#a9afb9" />
+                </linearGradient>
 
                 <filter id={`fur-fx-${id}`} x="-25%" y="-35%" width="150%" height="170%">
                     <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="7" result="noise" />
@@ -70,51 +92,53 @@ export function SantaHat({ className }: { className?: string }) {
                 </filter>
             </defs>
 
+            {/* The brim is drawn tilted (about 38°), as if seen sitting on the
+                side of a head, while the cone stands upright and flops over to
+                the right. Tilting the whole hat instead makes it look like it is
+                lying on its side. */}
+
             {/* ── Velvet body ─────────────────────────────────── */}
             <g filter={u('velvet-fx')}>
                 {/* Back of the hat, seen in the gap under the hanging tip. Drawn
                     first and overlapping both, so no seam shows between them. */}
-                <path d="M74 18 C 86 22 93 34 94 52 L 95 88 L 70 88 C 68 58 70 36 74 18 Z" fill="#7a0815" />
-                {/* Cone rising from the brim to a crest */}
+                <path d="M78 20 C 90 26 96 40 96 58 L 96 100 L 76 98 C 84 74 88 46 78 20 Z" fill="#7a0815" />
+                {/* Cone, rising from the tilted brim to a crest */}
                 <path
-                    d="M13 86 C 15 58 28 31 54 14 C 63 8 72 6 79 8 L 83 22 C 77 36 73 58 75 86 Z"
+                    d="M20 56 C 22 34 38 12 62 8 C 76 6 88 12 94 24 C 92 48 86 72 78 92 Z"
                     fill={u('velvet')}
                 />
                 {/* The tip, flopped over and hanging down the right side */}
                 <path
-                    d="M73 8 C 90 4 104 17 106 38 C 107 51 106 63 104 76 L 92 76 C 93 62 93 49 90 39 C 88 30 84 24 79 21 Z"
+                    d="M60 9 C 82 3 102 16 106 40 C 109 60 108 80 104 98 L 92 98 C 94 78 94 58 90 44 C 87 34 80 26 72 24 Z"
                     fill={u('flap')}
                 />
             </g>
             {/* Shadow under the fold, down the cone's right side */}
-            <path d="M82 22 C 76 37 73 58 75 84" stroke="#3d030a" strokeWidth="3.4" fill="none" opacity="0.55" strokeLinecap="round" filter={u('soft')} />
+            <path d="M90 26 C 88 50 84 72 80 90" stroke="#3d030a" strokeWidth="3.4" fill="none" opacity="0.55" strokeLinecap="round" filter={u('soft')} />
             {/* Inner edge of the hanging tip */}
-            <path d="M80 22 C 87 28 92 40 92.5 60" stroke="#3d030a" strokeWidth="2.4" fill="none" opacity="0.5" strokeLinecap="round" filter={u('soft')} />
+            <path d="M78 24 C 86 30 91 44 92 64" stroke="#3d030a" strokeWidth="2.4" fill="none" opacity="0.5" strokeLinecap="round" filter={u('soft')} />
             {/* Light along the top of the fold */}
-            <path d="M76 7 C 92 5 103 18 105 38" stroke="#ff7480" strokeWidth="2.6" fill="none" opacity="0.6" strokeLinecap="round" filter={u('soft')} />
+            <path d="M62 8 C 84 3 101 16 105 38" stroke="#ff7480" strokeWidth="2.6" fill="none" opacity="0.6" strokeLinecap="round" filter={u('soft')} />
             {/* Wrinkles in the cone */}
-            <path d="M28 70 C 30 52 36 38 46 28" stroke="#7d0814" strokeWidth="3" fill="none" opacity="0.4" strokeLinecap="round" filter={u('soft')} />
-            <path d="M52 72 C 52 58 55 46 60 36" stroke="#7d0814" strokeWidth="2.6" fill="none" opacity="0.35" strokeLinecap="round" filter={u('soft')} />
+            <path d="M30 56 C 32 42 40 28 52 18" stroke="#7d0814" strokeWidth="3" fill="none" opacity="0.4" strokeLinecap="round" filter={u('soft')} />
+            <path d="M56 76 C 56 60 60 46 66 34" stroke="#7d0814" strokeWidth="2.6" fill="none" opacity="0.35" strokeLinecap="round" filter={u('soft')} />
             {/* Sheen across the crown */}
-            <ellipse cx="40" cy="34" rx="15" ry="6" fill="#ffffff" opacity="0.3" transform="rotate(-42 40 34)" filter={u('soft')} />
-            <ellipse cx="70" cy="16" rx="9" ry="3.5" fill="#ffffff" opacity="0.22" transform="rotate(-12 70 16)" filter={u('soft')} />
+            <ellipse cx="42" cy="30" rx="14" ry="5.5" fill="#ffffff" opacity="0.3" transform="rotate(-50 42 30)" filter={u('soft')} />
+            <ellipse cx="66" cy="14" rx="8" ry="3" fill="#ffffff" opacity="0.22" transform="rotate(-10 66 14)" filter={u('soft')} />
 
             {/* ── Fur ─────────────────────────────────────────── */}
             {/* Shadow the brim casts on the velvet */}
-            <path d="M14 80 C 30 74 58 74 76 80" stroke="#4d040d" strokeWidth="5" fill="none" opacity="0.45" filter={u('soft')} />
+            <path d="M26 44 C 42 58 62 72 80 84" stroke="#4d040d" strokeWidth="5" fill="none" opacity="0.45" filter={u('soft')} />
             <g filter={u('fur-fx')}>
-                {/* Thick brim */}
-                <path
-                    d="M3 88 C 2 76 18 71 42 71 C 66 71 82 75 82 87 C 82 99 66 104 42 104 C 18 104 4 100 3 88 Z"
-                    fill={u('fur')}
-                />
-                {/* Pompom, hanging beside the brim */}
-                <circle cx="98.5" cy="84" r="13.5" fill={u('fur')} />
+                {/* Thick brim, tilted */}
+                <ellipse cx="46" cy="74" rx="34" ry="14.5" transform="rotate(38 46 74)" fill={u('brim')} />
+                {/* Pompom, hanging below the end of the brim */}
+                <circle cx="98" cy="104" r="14" fill={u('fur')} />
             </g>
-            {/* Soft shading under the brim and pompom, outside the fur filter */}
-            <path d="M10 96 C 26 103 60 103 76 95" stroke="#9aa1ad" strokeWidth="3" fill="none" opacity="0.45" strokeLinecap="round" filter={u('soft')} />
-            <ellipse cx="94" cy="78" rx="5" ry="4" fill="#ffffff" opacity="0.85" filter={u('soft')} />
-            <ellipse cx="26" cy="80" rx="12" ry="3.5" fill="#ffffff" opacity="0.8" filter={u('soft')} />
+            {/* Soft shading under the brim, highlights on brim and pompom */}
+            <path d="M14 66 C 28 82 46 96 64 104" stroke="#9aa1ad" strokeWidth="3" fill="none" opacity="0.45" strokeLinecap="round" filter={u('soft')} />
+            <ellipse cx="36" cy="58" rx="12" ry="3.5" fill="#ffffff" opacity="0.8" transform="rotate(38 36 58)" filter={u('soft')} />
+            <ellipse cx="93" cy="98" rx="5" ry="4" fill="#ffffff" opacity="0.85" filter={u('soft')} />
         </svg>
     )
 }
