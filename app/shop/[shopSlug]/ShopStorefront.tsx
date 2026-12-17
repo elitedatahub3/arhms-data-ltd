@@ -1403,7 +1403,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                         {/* Both on the left: the hero's announcement bell sits top-right. */}
                         <span aria-hidden="true" className="pointer-events-none absolute left-0 top-full h-0 w-full">
                             <Bauble className="left-5 top-0" />
-                            <HangingStar className="left-16 top-0" />
+                            <HangingStar className="left-20 top-0" />
                         </span>
                     </>
                 )}

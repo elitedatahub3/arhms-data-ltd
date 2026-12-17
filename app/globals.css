@@ -955,19 +955,43 @@
    under reduced motion; the swing just stops via the rule below. */
 .xmas-flake {
   position: absolute;
-  top: -16px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.55), 0 1px 3px rgba(30, 64, 175, 0.18);
+  top: -24px;
   will-change: transform;
   animation-name: xmas-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
+/* Mid-distance: a glowing orb, lit from the top left. */
+.xmas-flake-orb {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ffffff 40%, #e0f2fe 75%, #bfdbfe 100%);
+  box-shadow: 0 0 8px 1px rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(147, 197, 253, 0.6), 0 2px 4px rgba(30, 64, 175, 0.15);
+}
+/* Far away: small, soft and slightly out of focus. */
+.xmas-flake-far {
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(147, 197, 253, 0.5);
+  filter: blur(0.6px);
+}
+/* Up close: a crystal that turns as it falls. */
+.xmas-flake-crystal {
+  filter: drop-shadow(0 0 1px rgba(59, 130, 246, 0.55)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+}
+.xmas-crystal {
+  display: block;
+  animation: xmas-spin 7s linear infinite;
+}
+@keyframes xmas-spin {
+  to { transform: rotate(360deg); }
+}
+/* Fall with a gentle side-to-side sway. */
 @keyframes xmas-fall {
   0%   { transform: translate3d(0, 0, 0); }
-  50%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) / 2), 0); }
-  100% { transform: translate3d(0, var(--xmas-fall, 105vh), 0); }
+  25%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) * 0.25), 0); }
+  50%  { transform: translate3d(calc(var(--xmas-drift, 20px) * -0.4), calc(var(--xmas-fall, 105vh) * 0.5), 0); }
+  75%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) * 0.75), 0); }
+  100% { transform: translate3d(0, calc(var(--xmas-fall, 105vh) + 24px), 0); }
 }
 .xmas-swing {
   transform-origin: top center;

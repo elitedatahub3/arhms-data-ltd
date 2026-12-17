@@ -99,7 +99,7 @@ export function DashboardHeader() {
             {festive && (
                 <>
                     <IcicleEdge garland className="absolute inset-x-0 top-full" />
-                    <HangingOrnaments />
+                    <HangingOrnaments placement="right" />
                 </>
             )}
             <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
