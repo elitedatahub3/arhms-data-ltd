@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
     if (rows.some(r => r.key === BUNDLE_SETTING_KEYS.api && r.value === 'true')) {
         const probe = await supabase.from('bundle_orders').select('api_idempotency_key, api_webhook_sent_at, commission_earned').limit(1)
         if (probe.error) {
-            return NextResponse.json({ error: 'Run migrations 20261215000000_bundle_api.sql and 20261216000000_bundle_commission.sql before opening Standard Bundles to API users.' }, { status: 409 })
+            return NextResponse.json({ error: 'Run migrations 20261215000000_bundle_api.sql and 20261216010000_bundle_commission.sql before opening Standard Bundles to API users.' }, { status: 409 })
         }
     }
 

@@ -295,7 +295,7 @@ export async function creditBundleCommissionForOrder(params: CreditCommissionPar
         }
 
         // ── Ledger row ────────────────────────────────────────────────────────
-        // 'bundle' needs migration 20261216000000 (source CHECK). Without it this
+        // 'bundle' needs migration 20261216010000 (source CHECK). Without it this
         // insert fails, but the credit above already landed and stays.
         try {
             const { data: wallet } = await supabase
