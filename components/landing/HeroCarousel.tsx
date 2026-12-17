@@ -147,7 +147,14 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
     return (
         <section
             ref={sectionRef}
-            className="relative min-h-screen min-h-[100svh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-10 overflow-hidden pt-16"
+            className={cn(
+                'relative min-h-screen min-h-[100svh] flex flex-col items-center px-4 sm:px-6 lg:px-10 overflow-hidden',
+                // The hero is taller than a phone screen, so vertical centring spills it
+                // upward under the fixed nav. With the Christmas extras (icicles under
+                // the nav, a hat above the logo, the greetings badge) that put the logo
+                // behind the nav, so the festive layout starts below the nav instead.
+                festive ? 'justify-start pt-32 sm:pt-36' : 'justify-center pt-16',
+            )}
             onTouchStart={e => { touchStartX.current = e.touches[0].clientX }}
             onTouchEnd={e => {
                 const start = touchStartX.current
