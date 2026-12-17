@@ -99,7 +99,7 @@ export function DashboardHeader() {
             {festive && (
                 <>
                     <IcicleEdge garland className="absolute inset-x-0 top-full" />
-                    <HangingOrnaments placement="right" />
+                    <HangingOrnaments placement="both" />
                 </>
             )}
             <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -206,7 +206,7 @@ export function DashboardHeader() {
                                             <currentRole.icon className="w-4 h-4" />
                                         </AvatarFallback>
                                     </Avatar>
-                                    {festive && <SantaHat className="absolute -top-4 -right-4 w-9 rotate-[14deg]" />}
+                                    {festive && <SantaHat className="absolute -top-3 -right-2.5 w-8 rotate-[22deg]" />}
                                 </span>
                             </Button>
                         </DropdownMenuTrigger>

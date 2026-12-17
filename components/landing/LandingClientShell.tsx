@@ -148,7 +148,7 @@ export function LandingClientShell({
                                     <InstantLogo alt="ARHMS Logo" />
                                 </div>
                             </div>
-                            {festive && <SantaHat className="absolute -top-4 -right-4 w-9 rotate-[14deg]" />}
+                            {festive && <SantaHat className="absolute -top-3 -right-2.5 w-8 rotate-[22deg]" />}
                         </div>
                         <span className="font-black text-sm sm:text-base lg:text-lg tracking-tight truncate text-[#111111] dark:text-white">
                             ARHMS <span className="hidden sm:inline" style={{ color: BRAND_BLUE }}>TECHNOLOGIES</span>

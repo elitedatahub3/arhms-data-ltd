@@ -188,7 +188,7 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                             <InstantLogo alt="ARHMS Logo" />
                         </div>
                     </div>
-                    {festive && <SantaHat className="absolute -top-8 -right-8 w-[80px] rotate-[14deg]" />}
+                    {festive && <SantaHat className="absolute -top-6 -right-6 w-[78px] rotate-[18deg]" />}
                 </div>
 
                 {/* Brand name */}

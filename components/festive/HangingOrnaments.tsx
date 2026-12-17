@@ -2,12 +2,12 @@ import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /** A glossy blue bauble on a string. Position the wrapper; it swings from its top. */
-export function Bauble({ className, string = 34 }: { className?: string; string?: number }) {
+export function Bauble({ className, string = 34, small = false }: { className?: string; string?: number; small?: boolean }) {
     const id = useId().replace(/:/g, '')
     return (
         <span aria-hidden="true" className={cn('pointer-events-none absolute xmas-swing flex flex-col items-center', className)}>
             <span className="w-px bg-gradient-to-b from-[#d4a017] to-[#b8860b]" style={{ height: string }} />
-            <svg viewBox="0 0 32 38" className="w-7 h-[34px] -mt-px drop-shadow-[0_4px_6px_rgba(30,58,138,0.35)]">
+            <svg viewBox="0 0 32 38" className={cn(small ? 'w-5 h-6' : 'w-7 h-[34px]', '-mt-px drop-shadow-[0_4px_6px_rgba(30,58,138,0.35)]')}>
                 <defs>
                     <radialGradient id={`bauble-${id}`} cx="0.35" cy="0.35" r="0.75">
                         <stop offset="0" stopColor="#93c5fd" />
@@ -36,12 +36,12 @@ export function Bauble({ className, string = 34 }: { className?: string; string?
 }
 
 /** A metallic gold star on a string. */
-export function HangingStar({ className, string = 22 }: { className?: string; string?: number }) {
+export function HangingStar({ className, string = 22, small = false }: { className?: string; string?: number; small?: boolean }) {
     const id = useId().replace(/:/g, '')
     return (
         <span aria-hidden="true" className={cn('pointer-events-none absolute xmas-swing xmas-swing-slow flex flex-col items-center', className)}>
             <span className="w-px bg-gradient-to-b from-[#d4a017] to-[#b8860b]" style={{ height: string }} />
-            <svg viewBox="0 0 28 28" className="w-7 h-7 -mt-1 drop-shadow-[0_3px_5px_rgba(138,101,8,0.4)]">
+            <svg viewBox="0 0 28 28" className={cn(small ? 'w-5 h-5' : 'w-7 h-7', '-mt-1 drop-shadow-[0_3px_5px_rgba(138,101,8,0.4)]')}>
                 <defs>
                     <linearGradient id={`star-${id}`} x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0" stopColor="#fff3c4" />
@@ -68,16 +68,19 @@ export function HangingStar({ className, string = 22 }: { className?: string; st
  * `relative` header.
  *
  * - `spread`: bauble near the left, star near the right (landing nav).
- * - `right`: both clustered on the right, as on the dashboard header, so they
- *   never sit on top of the page title on the left.
+ * - `both`: a pair on each side, as on the dashboard header. Strings are short,
+ *   so the ornaments stay up among the icicles instead of covering the page
+ *   title and its subtitle.
  */
-export function HangingOrnaments({ className, placement = 'spread' }: { className?: string; placement?: 'spread' | 'right' }) {
+export function HangingOrnaments({ className, placement = 'spread' }: { className?: string; placement?: 'spread' | 'both' }) {
     return (
         <span aria-hidden="true" className={cn('pointer-events-none absolute inset-x-0 top-full h-0', className)}>
-            {placement === 'right' ? (
+            {placement === 'both' ? (
                 <>
-                    <Bauble className="right-[22%] top-0" string={38} />
-                    <HangingStar className="right-[7%] top-0" string={26} />
+                    <HangingStar className="left-[5%] top-0" string={8} small />
+                    <Bauble className="left-[15%] top-0" string={14} small />
+                    <Bauble className="right-[22%] top-0" string={16} small />
+                    <HangingStar className="right-[7%] top-0" string={10} small />
                 </>
             ) : (
                 <>
