@@ -11,33 +11,33 @@ function Crystal({ kind }: { kind: number }) {
             <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none">
                 {arms.map(a => (
                     <g key={a} transform={`rotate(${a})`}>
-                        <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth="1.3" />
+                        <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth="2.2" />
                         {kind === 0 && (
                             // Dendrite: two pairs of side branches
                             <>
-                                <polyline points="-2.8,-6.4 0,-4.2 2.8,-6.4" strokeWidth="1" />
-                                <polyline points="-2.2,-9.4 0,-7.8 2.2,-9.4" strokeWidth="0.9" />
+                                <polyline points="-2.8,-6.4 0,-4.2 2.8,-6.4" strokeWidth="1.7" />
+                                <polyline points="-2.2,-9.4 0,-7.8 2.2,-9.4" strokeWidth="1.5" />
                             </>
                         )}
                         {kind === 1 && (
                             // Star plate: a diamond at each tip
-                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="0.9" fill="currentColor" fillOpacity="0.55" />
+                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="1.5" fill="currentColor" fillOpacity="0.55" />
                         )}
                         {kind === 2 && (
                             // Fern: long feathery branches
                             <>
-                                <line x1="0" y1="-3.5" x2="-3.4" y2="-6.6" strokeWidth="0.8" />
-                                <line x1="0" y1="-3.5" x2="3.4" y2="-6.6" strokeWidth="0.8" />
-                                <line x1="0" y1="-6.5" x2="-2.6" y2="-9" strokeWidth="0.8" />
-                                <line x1="0" y1="-6.5" x2="2.6" y2="-9" strokeWidth="0.8" />
+                                <line x1="0" y1="-3.5" x2="-3.4" y2="-6.6" strokeWidth="1.4" />
+                                <line x1="0" y1="-3.5" x2="3.4" y2="-6.6" strokeWidth="1.4" />
+                                <line x1="0" y1="-6.5" x2="-2.6" y2="-9" strokeWidth="1.4" />
+                                <line x1="0" y1="-6.5" x2="2.6" y2="-9" strokeWidth="1.4" />
                             </>
                         )}
                     </g>
                 ))}
                 {kind === 1 ? (
-                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="0.9" fill="currentColor" fillOpacity="0.6" />
+                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="1.5" fill="currentColor" fillOpacity="0.6" />
                 ) : (
-                    <circle r="1.5" fill="currentColor" stroke="none" />
+                    <circle r="2.2" fill="currentColor" stroke="none" />
                 )}
             </g>
         </svg>
@@ -52,7 +52,7 @@ function Crystal({ kind }: { kind: number }) {
  * - .xmas-sway     drifts left and right, easing at each end,
  * - .xmas-crystal  turns slowly.
  * Small flakes are further away: slower and fainter. Colour comes from
- * .xmas-flake: deep blue in light mode, white in dark mode. Pure CSS,
+ * .xmas-flake: pure white, outlined in light mode. Pure CSS,
  * no canvas and no per-frame JS.
  *
  * Renders nothing on the server and nothing for users who ask for reduced motion.
@@ -102,7 +102,7 @@ export function Snowfall({
                     return x - Math.floor(x)
                 }
                 const depth = r(1) // 0 = far, 1 = near
-                const size = Math.round(8 + depth * 14) // 8–22px
+                const size = Math.round(11 + depth * 13) // 11–24px
                 const fallSecs = 16 - depth * 7 + r(2) * 3 // near flakes fall faster
                 const swaySecs = 2.8 + r(3) * 2.4
                 const spinSecs = 6 + r(4) * 8
@@ -115,7 +115,7 @@ export function Snowfall({
                             left: `${(r(5) * 100).toFixed(2)}%`,
                             width: size,
                             height: size,
-                            opacity: (0.65 + depth * 0.35).toFixed(2),
+                            opacity: (0.8 + depth * 0.2).toFixed(2),
                             animationDuration: `${fallSecs.toFixed(1)}s`,
                             // Negative delay: the page opens mid-snowfall rather
                             // than with every flake starting at the top together.

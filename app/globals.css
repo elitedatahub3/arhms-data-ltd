@@ -950,9 +950,8 @@
 
 /* ── Christmas theme (components/festive) ─────────────────────────────────
    Only rendered while admin_settings.christmas_theme_enabled is 'true'.
-   Snowflakes are deep blue with a white halo in light mode (white vanished on
-   the pale pages; the halo keeps blue visible on blue cards) and white in dark
-   mode. Three independent animations per flake
+   Snowflakes are pure white. In light mode a tight blue-grey outline and shadow
+   keep them visible on white pages; in dark mode they glow. Three independent animations per flake
    (fall, sway, spin) give each its own path, like real snow. Snowfall.tsx
    skips rendering entirely under reduced motion; the ornaments' swing just
    stops via the rule below. */
@@ -960,14 +959,13 @@
   position: absolute;
   top: -28px;
   will-change: transform;
-  color: #2563eb;
-  filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+  color: #ffffff;
+  filter: drop-shadow(0 0 0.6px #1e3a8a) drop-shadow(0 0 0.8px rgba(30, 58, 138, 0.85)) drop-shadow(0 1px 2px rgba(30, 58, 138, 0.45));
   animation-name: xmas-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 .dark .xmas-flake {
-  color: #ffffff;
   filter: drop-shadow(0 0 1px rgba(59, 130, 246, 0.6)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.85));
 }
 @keyframes xmas-fall {
