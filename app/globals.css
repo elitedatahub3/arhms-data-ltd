@@ -950,8 +950,8 @@
 
 /* ── Christmas theme (components/festive) ─────────────────────────────────
    Only rendered while admin_settings.christmas_theme_enabled is 'true'.
-   Snowflakes are pure white. In light mode a tight blue-grey outline and shadow
-   keep them visible on white pages; in dark mode they glow. Three independent animations per flake
+   Snowflakes are pure white. In light mode an outline drawn into the SVG
+   keeps them visible on white pages (no CSS filter: it did not show on iPhone). Three independent animations per flake
    (fall, sway, spin) give each its own path, like real snow. Snowfall.tsx
    skips rendering entirely under reduced motion; the ornaments' swing just
    stops via the rule below. */
@@ -959,15 +959,13 @@
   position: absolute;
   top: -28px;
   will-change: transform;
-  color: #ffffff;
-  filter: drop-shadow(0 0 0.6px #1e3a8a) drop-shadow(0 0 0.8px rgba(30, 58, 138, 0.85)) drop-shadow(0 1px 2px rgba(30, 58, 138, 0.45));
   animation-name: xmas-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-.dark .xmas-flake {
-  filter: drop-shadow(0 0 1px rgba(59, 130, 246, 0.6)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.85));
-}
+.xmas-crystal-body { color: #ffffff; }
+.xmas-crystal-edge { color: #5b7fc0; }
+.dark .xmas-crystal-edge { color: rgba(147, 197, 253, 0.35); }
 @keyframes xmas-fall {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(0, calc(var(--xmas-fall, 105vh) + 40px), 0); }

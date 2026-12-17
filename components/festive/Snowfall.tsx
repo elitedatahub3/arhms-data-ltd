@@ -3,42 +3,52 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-/** Three snow-crystal designs, so the flakes are not all identical. */
-function Crystal({ kind }: { kind: number }) {
-    const arms = [0, 60, 120, 180, 240, 300]
+/**
+ * One crystal's lines. `grow` widens every stroke: the same shape drawn wider
+ * underneath is the flake's outline.
+ */
+function CrystalLines({ kind, grow = 0 }: { kind: number; grow?: number }) {
     return (
-        <svg viewBox="-12 -12 24 24" className="xmas-crystal w-full h-full overflow-visible">
+        <>
+            {[0, 60, 120, 180, 240, 300].map(a => (
+                <g key={a} transform={`rotate(${a})`}>
+                    <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth={2.2 + grow} />
+                    {kind === 0 && (
+                        // Dendrite: two pairs of side branches
+                        <>
+                            <polyline points="-2.8,-6.4 0,-4.2 2.8,-6.4" strokeWidth={1.7 + grow} />
+                            <polyline points="-2.2,-9.4 0,-7.8 2.2,-9.4" strokeWidth={1.5 + grow} />
+                        </>
+                    )}
+                    {kind === 1 && (
+                        // Star plate: a diamond at each tip
+                        <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth={1.5 + grow} fill="currentColor" />
+                    )}
+                    {kind === 2 && (
+                        // Fern: long feathery branches
+                        <>
+                            <polyline points="-3.4,-6.6 0,-3.5 3.4,-6.6" strokeWidth={1.4 + grow} />
+                            <polyline points="-2.6,-9 0,-6.5 2.6,-9" strokeWidth={1.4 + grow} />
+                        </>
+                    )}
+                </g>
+            ))}
+            <circle r={2.6 + grow / 2} fill="currentColor" stroke="none" />
+        </>
+    )
+}
+
+/**
+ * A pure white crystal in one of three designs, with its outline drawn as part
+ * of the SVG. Not a CSS drop-shadow: that did not show on iPhone, where the
+ * white flakes then vanished on white cards.
+ */
+function Crystal({ kind }: { kind: number }) {
+    return (
+        <svg viewBox="-13 -13 26 26" className="xmas-crystal w-full h-full overflow-visible">
             <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none">
-                {arms.map(a => (
-                    <g key={a} transform={`rotate(${a})`}>
-                        <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth="2.2" />
-                        {kind === 0 && (
-                            // Dendrite: two pairs of side branches
-                            <>
-                                <polyline points="-2.8,-6.4 0,-4.2 2.8,-6.4" strokeWidth="1.7" />
-                                <polyline points="-2.2,-9.4 0,-7.8 2.2,-9.4" strokeWidth="1.5" />
-                            </>
-                        )}
-                        {kind === 1 && (
-                            // Star plate: a diamond at each tip
-                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="1.5" fill="currentColor" fillOpacity="0.55" />
-                        )}
-                        {kind === 2 && (
-                            // Fern: long feathery branches
-                            <>
-                                <line x1="0" y1="-3.5" x2="-3.4" y2="-6.6" strokeWidth="1.4" />
-                                <line x1="0" y1="-3.5" x2="3.4" y2="-6.6" strokeWidth="1.4" />
-                                <line x1="0" y1="-6.5" x2="-2.6" y2="-9" strokeWidth="1.4" />
-                                <line x1="0" y1="-6.5" x2="2.6" y2="-9" strokeWidth="1.4" />
-                            </>
-                        )}
-                    </g>
-                ))}
-                {kind === 1 ? (
-                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="1.5" fill="currentColor" fillOpacity="0.6" />
-                ) : (
-                    <circle r="2.2" fill="currentColor" stroke="none" />
-                )}
+                <g className="xmas-crystal-edge"><CrystalLines kind={kind} grow={2.2} /></g>
+                <g className="xmas-crystal-body"><CrystalLines kind={kind} /></g>
             </g>
         </svg>
     )
@@ -102,7 +112,7 @@ export function Snowfall({
                     return x - Math.floor(x)
                 }
                 const depth = r(1) // 0 = far, 1 = near
-                const size = Math.round(11 + depth * 13) // 11–24px
+                const size = Math.round(14 + depth * 13) // 14–27px
                 const fallSecs = 16 - depth * 7 + r(2) * 3 // near flakes fall faster
                 const swaySecs = 2.8 + r(3) * 2.4
                 const spinSecs = 6 + r(4) * 8
@@ -115,7 +125,7 @@ export function Snowfall({
                             left: `${(r(5) * 100).toFixed(2)}%`,
                             width: size,
                             height: size,
-                            opacity: (0.8 + depth * 0.2).toFixed(2),
+                            opacity: (0.85 + depth * 0.15).toFixed(2),
                             animationDuration: `${fallSecs.toFixed(1)}s`,
                             // Negative delay: the page opens mid-snowfall rather
                             // than with every flake starting at the top together.
