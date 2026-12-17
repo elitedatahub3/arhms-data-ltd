@@ -168,6 +168,8 @@ export default function FulfillmentPage() {
     // the range is so large we stopped short of loading all of it.
     const [ordersCount, setOrdersCount] = useState(0)
     const [isTruncated, setIsTruncated] = useState(false)
+    // Set when the last load failed. Without it a failure read as "0 orders".
+    const [loadError, setLoadError] = useState<string | null>(null)
 
     // Settings state — defaults all networks to false until loaded from DB
     const [settings, setSettings] = useState<FulfillmentSettings>({
@@ -611,10 +613,13 @@ export default function FulfillmentPage() {
             let fetched = 0
 
             while (true) {
-                const response = await fetch(`${url}&offset=${fetched}`, { signal: controller.signal })
+                const load = () => fetch(`${url}&offset=${fetched}`, { signal: controller.signal })
+                let response = await load()
+                // One more try for a passing hiccup, before giving up on the whole day.
+                if (response.status >= 500) response = await load()
                 if (!response.ok) {
-                    const errorData = await response.json()
-                    throw new Error(errorData.error || 'Failed to fetch orders')
+                    const errorData = await response.json().catch(() => null)
+                    throw new Error(errorData?.error || 'Failed to fetch orders')
                 }
 
                 const data = await response.json()
@@ -641,10 +646,12 @@ export default function FulfillmentPage() {
             setOrders(collected)
             setOrdersCount(total || collected.length)
             setIsTruncated(truncated)
+            setLoadError(null)
         } catch (error: any) {
             // Superseded by a newer search — expected, not a failure to report.
             if (error?.name === 'AbortError') return
             console.error('Fetch orders error:', error)
+            if (seq === fetchSeq.current) setLoadError(error?.message || 'Failed to fetch orders')
             toast.error('Failed to fetch orders: ' + error.message)
         } finally {
             // Leave the spinner to whichever walk is still current.
@@ -2177,8 +2184,18 @@ export default function FulfillmentPage() {
                                             <p className="text-[9px] md:text-[10px] text-primary font-bold uppercase">Orders · {dateRangeLabel()}</p>
                                             {isLoadingOrders && <span className="text-[9px] text-muted-foreground">loading…</span>}
                                         </div>
-                                        <p className="text-2xl md:text-3xl font-black text-primary leading-tight">{ordersCount}</p>
-                                        {isTruncated ? (
+                                        <p className="text-2xl md:text-3xl font-black text-primary leading-tight">
+                                            {/* Never a bare 0 for "not loaded": that reads as a day without orders. */}
+                                            {orders.length === 0 && (isLoadingOrders || loadError) ? '—' : ordersCount}
+                                        </p>
+                                        {loadError && !isLoadingOrders ? (
+                                            <p className="text-[10px] text-red-600 dark:text-red-400 font-bold">
+                                                Could not load orders{orders.length > 0 ? ' (showing the last list)' : ''}.{' '}
+                                                <button type="button" className="underline" onClick={() => fetchOrders(true)}>Try again</button>
+                                            </p>
+                                        ) : orders.length === 0 && isLoadingOrders ? (
+                                            <p className="text-[9px] text-muted-foreground">Loading orders…</p>
+                                        ) : isTruncated ? (
                                             <p className="text-[9px] text-amber-600 dark:text-amber-500 font-bold">
                                                 Showing first {orders.length} of {ordersCount} — narrow the filters to see the rest
                                             </p>
@@ -2309,7 +2326,7 @@ export default function FulfillmentPage() {
                             </div>
                         </CardHeader>
                         <CardContent className="px-1 md:px-6">
-                            {orders.length === 0 && !isLoadingOrders ? (
+                            {orders.length === 0 && !isLoadingOrders && !loadError ? (
                                 <div className="text-center py-20 border-2 border-dashed rounded-xl m-2">
                                     <Package className="w-12 h-12 mx-auto text-muted-foreground/30 mb-3" />
                                     <h3 className="text-sm font-bold">No Records Found</h3>

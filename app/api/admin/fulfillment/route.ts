@@ -3,6 +3,9 @@ import { createServerClient } from '@/lib/supabase'
 import { validateAdminAccess } from '@/lib/auth-utils'
 import { parsePagination } from '@/lib/pagination'
 
+// Ids per tracking lookup. They travel in the URL, so keep it well under the length limit.
+const TRACKING_CHUNK = 100
+
 export async function GET(request: NextRequest) {
     try {
         const authResult = await validateAdminAccess(false, request)
@@ -56,14 +59,6 @@ export async function GET(request: NextRequest) {
                     shop_orders (
                         cost_price,
                         admin_cost_at_time
-                    ),
-                    mtn_fulfillment_tracking (
-                        status,
-                        retry_count,
-                        api_note:api_response->>note,
-                        api_fallback:api_response->>fallback,
-                        api_data_txid:api_response->data->>transaction_id,
-                        api_txid:api_response->>transactionId
                     )
                 `, { count: 'exact' })
 
@@ -120,11 +115,40 @@ export async function GET(request: NextRequest) {
             throw fetchError
         }
 
+        // Tracking is looked up on its own rather than embedded above. Embedded, the
+        // database searched the whole tracking table once per order: 4-5 seconds for
+        // each page of 500, until a busy day failed to load at all and showed 0.
+        const ids = (rawOrders || []).map((o: any) => o.id)
+        const chunks: string[][] = []
+        for (let i = 0; i < ids.length; i += TRACKING_CHUNK) chunks.push(ids.slice(i, i + TRACKING_CHUNK))
+
+        const trackingByOrder = new Map<string, any[]>()
+        await Promise.all(chunks.map(async chunk => {
+            const { data, error } = await (supabase as any)
+                .from('mtn_fulfillment_tracking')
+                .select(`
+                    order_id, status, retry_count,
+                    api_note:api_response->>note,
+                    api_fallback:api_response->>fallback,
+                    api_data_txid:api_response->data->>transaction_id,
+                    api_txid:api_response->>transactionId
+                `)
+                .in('order_id', chunk)
+            if (error) {
+                // The orders matter more than their supplier notes: list them anyway.
+                console.error('[FulfillmentFetch] Tracking lookup failed:', error)
+                return
+            }
+            for (const row of data || []) {
+                const rows = trackingByOrder.get(row.order_id)
+                if (rows) rows.push(row)
+                else trackingByOrder.set(row.order_id, [row])
+            }
+        }))
+
         // Transform data to match expected frontend structure (extracting transaction_id)
         const orders = (rawOrders || []).map((order: any) => {
-            const tracking = order.mtn_fulfillment_tracking && order.mtn_fulfillment_tracking[0]
-                ? order.mtn_fulfillment_tracking
-                : []
+            const tracking = trackingByOrder.get(order.id) ?? []
 
             // Map tracking info to include extracted transaction_id
             // Only these paths of api_response are pulled (see the select above): the
