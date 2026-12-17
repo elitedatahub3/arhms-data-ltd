@@ -67,7 +67,7 @@ function flakeCount() {
  * around an inline SVG, which alone took a slow phone from 59 to 23 frames a
  * second. Keep it to one animation per flake, with no filters.
  *
- * Starts once the page has finished loading. Renders nothing for users who ask for
+ * Starts as soon as the page is up. Renders nothing for users who ask for
  * reduced motion: the global rule in globals.css would leave the flakes stuck.
  */
 export function Snowfall({ className }: { className?: string }) {
@@ -75,18 +75,15 @@ export function Snowfall({ className }: { className?: string }) {
 
     useEffect(() => {
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-        let timer: ReturnType<typeof setTimeout> | undefined
-        const start = () => { timer = setTimeout(() => {
+        // Just after the first paint. Do NOT wait for the window's load event: that
+        // waits for every picture, and on weak mobile data it held the snow back for
+        // over 30 seconds, which looked like no snow at all.
+        const timer = setTimeout(() => {
             // The screen's long side, so turning the phone never leaves flakes stopping short.
             const height = Math.max(window.innerHeight, window.innerWidth < 1024 ? Math.max(screen.width, screen.height) : 0)
             setSnow({ flakes: flakeCount(), height: height + 60 })
-        }, 600) }
-        if (document.readyState === 'complete') start()
-        else window.addEventListener('load', start, { once: true })
-        return () => {
-            window.removeEventListener('load', start)
-            if (timer) clearTimeout(timer)
-        }
+        }, 250)
+        return () => clearTimeout(timer)
     }, [])
 
     if (!snow) return null
