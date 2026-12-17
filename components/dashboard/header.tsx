@@ -206,7 +206,7 @@ export function DashboardHeader() {
                                             <currentRole.icon className="w-4 h-4" />
                                         </AvatarFallback>
                                     </Avatar>
-                                    {festive && <SantaHat className="absolute -top-3.5 -right-3 w-7 rotate-[20deg]" />}
+                                    {festive && <SantaHat className="absolute -top-4 -right-4 w-9 rotate-[14deg]" />}
                                 </span>
                             </Button>
                         </DropdownMenuTrigger>

@@ -153,7 +153,7 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                 // upward under the fixed nav. With the Christmas extras (icicles under
                 // the nav, a hat above the logo, the greetings badge) that put the logo
                 // behind the nav, so the festive layout starts below the nav instead.
-                festive ? 'justify-start pt-32 sm:pt-36' : 'justify-center pt-16',
+                festive ? 'justify-start pt-36 sm:pt-40' : 'justify-center pt-16',
             )}
             onTouchStart={e => { touchStartX.current = e.touches[0].clientX }}
             onTouchEnd={e => {
@@ -188,7 +188,7 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                             <InstantLogo alt="ARHMS Logo" />
                         </div>
                     </div>
-                    {festive && <SantaHat className="absolute -top-8 -right-9 w-[76px] rotate-[18deg]" />}
+                    {festive && <SantaHat className="absolute -top-8 -right-8 w-[80px] rotate-[14deg]" />}
                 </div>
 
                 {/* Brand name */}

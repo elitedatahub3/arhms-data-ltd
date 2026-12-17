@@ -1533,7 +1533,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                 <ShoppingCart className="w-8 h-8 text-white" />
                             </div>
                         )}
-                        {festive && <SantaHat className="absolute -top-7 -right-8 w-16 rotate-[18deg]" />}
+                        {festive && <SantaHat className="absolute -top-9 -right-9 w-[76px] rotate-[14deg]" />}
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white drop-shadow-md mb-1.5 tracking-tight uppercase">{shop.shop_name}</h1>
                     <p className="text-white/90 text-[11px] sm:text-[13px] font-medium max-w-md mx-auto leading-tight">{shop.description}</p>

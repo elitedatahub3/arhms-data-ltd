@@ -2,70 +2,119 @@ import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * A plush Santa hat to perch on a logo or avatar: red velvet body flopping to
- * the right, with a fluffy fur brim and pompom. The fur edge is roughened with
- * an SVG turbulence filter, so it reads as fluff rather than a flat white band.
+ * A plush Santa hat to perch on a logo or avatar: a tall red velvet cone that
+ * bends over to the right, its pompom hanging beside a thick fur brim.
+ *
+ * Texture comes from SVG filters rather than an image, so it stays sharp at any
+ * size and costs no download:
+ * - fur: the outline is roughened with turbulence, then lit with the same noise
+ *   as a bump map, so the white reads as fluffy fibres with depth;
+ * - velvet: a fine, low-contrast lit grain multiplied over the red.
  *
  * The caller positions it: put the logo in a `relative` box and give the hat
- * something like `absolute -top-4 -right-4 w-10 rotate-[18deg]`. It never takes
+ * something like `absolute -top-5 -right-5 w-11 rotate-[14deg]`. It never takes
  * clicks.
  */
 export function SantaHat({ className }: { className?: string }) {
     const id = useId().replace(/:/g, '')
+    const u = (name: string) => `url(#${name}-${id})`
     return (
         <svg
             aria-hidden="true"
-            viewBox="0 0 100 90"
-            className={cn('pointer-events-none select-none overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.28)]', className)}
+            viewBox="0 0 120 112"
+            className={cn('pointer-events-none select-none overflow-visible drop-shadow-[0_4px_5px_rgba(0,0,0,0.3)]', className)}
         >
             <defs>
-                {/* Velvet: lit from the top left, deep crimson in the shadows */}
-                <radialGradient id={`velvet-${id}`} cx="0.35" cy="0.2" r="0.95">
-                    <stop offset="0" stopColor="#ff4d5e" />
-                    <stop offset="0.45" stopColor="#dc1f30" />
-                    <stop offset="0.85" stopColor="#a10f1f" />
-                    <stop offset="1" stopColor="#7a0a16" />
-                </radialGradient>
-                <radialGradient id={`fur-${id}`} cx="0.4" cy="0.3" r="0.85">
+                {/* Velvet body: lit from the upper left, crimson in shadow */}
+                <linearGradient id={`velvet-${id}`} x1="0.1" y1="0.1" x2="0.9" y2="0.8">
+                    <stop offset="0" stopColor="#ff5a64" />
+                    <stop offset="0.35" stopColor="#e3202f" />
+                    <stop offset="0.75" stopColor="#b3101f" />
+                    <stop offset="1" stopColor="#7d0814" />
+                </linearGradient>
+                {/* The flopped-over flap is in its own shadow */}
+                <linearGradient id={`flap-${id}`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#c81627" />
+                    <stop offset="1" stopColor="#6e0612" />
+                </linearGradient>
+                <radialGradient id={`fur-${id}`} cx="0.38" cy="0.28" r="0.9">
                     <stop offset="0" stopColor="#ffffff" />
-                    <stop offset="0.6" stopColor="#f4f4f5" />
-                    <stop offset="1" stopColor="#cfd4dc" />
+                    <stop offset="0.55" stopColor="#f6f6f7" />
+                    <stop offset="0.85" stopColor="#dcdfe4" />
+                    <stop offset="1" stopColor="#b9bec7" />
                 </radialGradient>
-                {/* Fluff: displace the fur outline with fine noise */}
-                <filter id={`fluff-${id}`} x="-20%" y="-30%" width="140%" height="160%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="noise" />
-                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
+
+                <filter id={`fur-fx-${id}`} x="-25%" y="-35%" width="150%" height="170%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="7" result="noise" />
+                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" result="fluff" />
+                    <feDiffuseLighting in="noise" lightingColor="#ffffff" surfaceScale="1" result="bump">
+                        <feDistantLight azimuth="225" elevation="70" />
+                    </feDiffuseLighting>
+                    <feComposite in="bump" in2="fluff" operator="in" result="litFur" />
+                    <feBlend in="litFur" in2="fluff" mode="multiply" result="textured" />
+                    {/* Keep the texture gentle: mostly clean white, a little tuft shading */}
+                    <feComposite in="textured" in2="fluff" operator="arithmetic" k2="0.4" k3="0.6" />
                 </filter>
-                {/* Soft velvet sheen */}
-                <filter id={`soft-${id}`} x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="2.2" />
+
+                <filter id={`velvet-fx-${id}`} x="0" y="0" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="2" result="grain" />
+                    <feDiffuseLighting in="grain" lightingColor="#ffffff" surfaceScale="0.7" result="lit">
+                        <feDistantLight azimuth="225" elevation="65" />
+                    </feDiffuseLighting>
+                    <feComposite in="lit" in2="SourceGraphic" operator="in" result="litGrain" />
+                    <feBlend in="litGrain" in2="SourceGraphic" mode="multiply" />
+                </filter>
+
+                <filter id={`soft-${id}`} x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="2.4" />
                 </filter>
             </defs>
 
-            {/* Body */}
-            <path
-                d="M10 64 C 12 36 30 13 55 11 C 73 10 87 22 89 44 C 90 50 89 55 86 59 C 82 47 74 39 64 39 C 56 39 52 49 52 64 Z"
-                fill={`url(#velvet-${id})`}
-            />
-            {/* Fold where the tip flops over, and the shadowed underside */}
-            <path d="M64 39 C 74 39 82 47 86 59 C 80 51 72 46 63 45 Z" fill="#5c0712" opacity="0.55" />
-            <path d="M30 30 C 38 22 48 18 58 18" stroke="#7a0a16" strokeWidth="2.2" fill="none" opacity="0.35" strokeLinecap="round" />
-            <path d="M22 50 C 26 40 33 33 42 29" stroke="#7a0a16" strokeWidth="1.8" fill="none" opacity="0.3" strokeLinecap="round" />
-            {/* Sheen */}
-            <ellipse cx="36" cy="28" rx="13" ry="6" fill="#ffffff" opacity="0.28" transform="rotate(-28 36 28)" filter={`url(#soft-${id})`} />
-
-            {/* Fur brim */}
-            <g filter={`url(#fluff-${id})`}>
+            {/* ── Velvet body ─────────────────────────────────── */}
+            <g filter={u('velvet-fx')}>
+                {/* Back of the hat, seen in the gap under the hanging tip. Drawn
+                    first and overlapping both, so no seam shows between them. */}
+                <path d="M74 18 C 86 22 93 34 94 52 L 95 88 L 70 88 C 68 58 70 36 74 18 Z" fill="#7a0815" />
+                {/* Cone rising from the brim to a crest */}
                 <path
-                    d="M3 66 C 3 57 15 54 32 54 C 50 54 61 57 61 66 C 61 75 50 79 32 79 C 15 79 3 75 3 66 Z"
-                    fill={`url(#fur-${id})`}
+                    d="M13 86 C 15 58 28 31 54 14 C 63 8 72 6 79 8 L 83 22 C 77 36 73 58 75 86 Z"
+                    fill={u('velvet')}
                 />
-                {/* Pompom */}
-                <circle cx="86" cy="63" r="11.5" fill={`url(#fur-${id})`} />
+                {/* The tip, flopped over and hanging down the right side */}
+                <path
+                    d="M73 8 C 90 4 104 17 106 38 C 107 51 106 63 104 76 L 92 76 C 93 62 93 49 90 39 C 88 30 84 24 79 21 Z"
+                    fill={u('flap')}
+                />
             </g>
-            {/* Fur shading, kept outside the filter so it stays soft */}
-            <path d="M8 70 C 18 76 46 77 57 70" stroke="#c7ccd4" strokeWidth="2.5" fill="none" opacity="0.6" strokeLinecap="round" filter={`url(#soft-${id})`} />
-            <circle cx="83" cy="59" r="4" fill="#ffffff" opacity="0.9" filter={`url(#soft-${id})`} />
+            {/* Shadow under the fold, down the cone's right side */}
+            <path d="M82 22 C 76 37 73 58 75 84" stroke="#3d030a" strokeWidth="3.4" fill="none" opacity="0.55" strokeLinecap="round" filter={u('soft')} />
+            {/* Inner edge of the hanging tip */}
+            <path d="M80 22 C 87 28 92 40 92.5 60" stroke="#3d030a" strokeWidth="2.4" fill="none" opacity="0.5" strokeLinecap="round" filter={u('soft')} />
+            {/* Light along the top of the fold */}
+            <path d="M76 7 C 92 5 103 18 105 38" stroke="#ff7480" strokeWidth="2.6" fill="none" opacity="0.6" strokeLinecap="round" filter={u('soft')} />
+            {/* Wrinkles in the cone */}
+            <path d="M28 70 C 30 52 36 38 46 28" stroke="#7d0814" strokeWidth="3" fill="none" opacity="0.4" strokeLinecap="round" filter={u('soft')} />
+            <path d="M52 72 C 52 58 55 46 60 36" stroke="#7d0814" strokeWidth="2.6" fill="none" opacity="0.35" strokeLinecap="round" filter={u('soft')} />
+            {/* Sheen across the crown */}
+            <ellipse cx="40" cy="34" rx="15" ry="6" fill="#ffffff" opacity="0.3" transform="rotate(-42 40 34)" filter={u('soft')} />
+            <ellipse cx="70" cy="16" rx="9" ry="3.5" fill="#ffffff" opacity="0.22" transform="rotate(-12 70 16)" filter={u('soft')} />
+
+            {/* ── Fur ─────────────────────────────────────────── */}
+            {/* Shadow the brim casts on the velvet */}
+            <path d="M14 80 C 30 74 58 74 76 80" stroke="#4d040d" strokeWidth="5" fill="none" opacity="0.45" filter={u('soft')} />
+            <g filter={u('fur-fx')}>
+                {/* Thick brim */}
+                <path
+                    d="M3 88 C 2 76 18 71 42 71 C 66 71 82 75 82 87 C 82 99 66 104 42 104 C 18 104 4 100 3 88 Z"
+                    fill={u('fur')}
+                />
+                {/* Pompom, hanging beside the brim */}
+                <circle cx="98.5" cy="84" r="13.5" fill={u('fur')} />
+            </g>
+            {/* Soft shading under the brim and pompom, outside the fur filter */}
+            <path d="M10 96 C 26 103 60 103 76 95" stroke="#9aa1ad" strokeWidth="3" fill="none" opacity="0.45" strokeLinecap="round" filter={u('soft')} />
+            <ellipse cx="94" cy="78" rx="5" ry="4" fill="#ffffff" opacity="0.85" filter={u('soft')} />
+            <ellipse cx="26" cy="80" rx="12" ry="3.5" fill="#ffffff" opacity="0.8" filter={u('soft')} />
         </svg>
     )
 }
