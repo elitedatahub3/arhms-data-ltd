@@ -46,7 +46,7 @@ import { Snowfall } from '@/components/festive/Snowfall'
 import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
 import { Bauble, HangingStar } from '@/components/festive/HangingOrnaments'
-import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
+import { ChristmasGreetingCard } from '@/components/festive/ChristmasGreetingCard'
 
 const ShopPwaInstallPrompt = dynamic(() => import('@/components/ShopPwaInstallPrompt'), { ssr: false })
 
@@ -1539,7 +1539,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white drop-shadow-md mb-1.5 tracking-tight uppercase">{shop.shop_name}</h1>
                     <p className="text-white/90 text-[11px] sm:text-[13px] font-medium max-w-md mx-auto leading-tight">{shop.description}</p>
-                    {festive && <SeasonsGreetingsBadge className="mt-3" />}
+                    {festive && <ChristmasGreetingCard from={shop.shop_name} className="mt-5" />}
                 </div>
                 <DividerSVG style={shop.divider_style} fillClass="fill-gray-50 dark:fill-[#0a0f1c]" />
             </div>

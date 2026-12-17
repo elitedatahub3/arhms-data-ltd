@@ -78,14 +78,15 @@ function ChristmasTree({ className }: { className?: string }) {
 }
 
 /**
- * The dashboard's Christmas greeting: a frosted navy card with icicles along the
+ * A Christmas greeting signed by `from`: ARHMS on the dashboard, the shop's own
+ * name on its storefront banner. A frosted navy card with icicles along the
  * top, "Merry Christmas!" in gold script, a short message and a decorated tree.
  */
-export function ChristmasGreetingCard({ className }: { className?: string }) {
+export function ChristmasGreetingCard({ className, from = 'ARHMS TECHNOLOGIES' }: { className?: string; from?: string }) {
     return (
         <div
             className={cn(
-                'relative overflow-hidden rounded-3xl border border-white/10 shadow-lg',
+                'relative overflow-hidden rounded-3xl text-left border border-white/10 shadow-lg',
                 'bg-[radial-gradient(120%_140%_at_0%_0%,#2b4a7a_0%,#1b3159_45%,#0f1d3a_100%)]',
                 className,
             )}
@@ -108,17 +109,17 @@ export function ChristmasGreetingCard({ className }: { className?: string }) {
                     <p
                         className={cn(
                             script.className,
-                            'text-[2.4rem] sm:text-5xl leading-none text-[#e8c35a]',
+                            'text-[clamp(1.4rem,7.4vw,2.1rem)] sm:text-5xl leading-tight whitespace-nowrap text-[#e8c35a]',
                             'drop-shadow-[0_0_10px_rgba(232,195,90,0.35)]',
                         )}
                     >
                         Merry Christmas!
                     </p>
-                    <p className="mt-2 text-sm sm:text-[15px] leading-relaxed text-white/75">
-                        From all of us at ARHMS TECHNOLOGIES, we wish you a joyful Christmas and a prosperous New Year.
+                    <p className="mt-1.5 text-[13px] sm:text-[15px] leading-relaxed text-white/80 break-words">
+                        From all of us at <span className="font-bold text-white">{from}</span>, we wish you a joyful Christmas and a prosperous New Year.
                     </p>
                 </div>
-                <ChristmasTree className="w-20 sm:w-24 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]" />
+                <ChristmasTree className="w-[4.5rem] sm:w-24 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]" />
             </div>
         </div>
     )
