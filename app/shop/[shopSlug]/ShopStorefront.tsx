@@ -1382,6 +1382,9 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
         <div className="min-h-screen text-gray-900 dark:text-white theme-shop">
             <style dangerouslySetInnerHTML={{ __html: `.theme-shop { --brand-color: ${safeBrandColor}; }` }} />
             
+            {/* Whole page, not just the hero; sits under the header and dialogs */}
+            {festive && <Snowfall />}
+
             {/* Header / Nav */}
             <header className="sticky top-0 z-50 flex items-center justify-between p-3.5 bg-[#06080f] text-white shadow-md">
                 <div className="flex items-center gap-3">
@@ -1506,7 +1509,6 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                         <div className="absolute inset-0 bg-gradient-to-b from-[#06080f]/50 via-transparent to-[#0a0f1c]/50" />
                     </div>
                 )}
-                {festive && <Snowfall scoped fall={360} />}
 
                 {/* Top Navigation inside Hero (Notification Bell) */}
                 <div className="relative z-20 flex items-center justify-end px-6 max-w-2xl mx-auto mb-2">

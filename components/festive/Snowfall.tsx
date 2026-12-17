@@ -8,7 +8,7 @@ function Crystal({ kind }: { kind: number }) {
     const arms = [0, 60, 120, 180, 240, 300]
     return (
         <svg viewBox="-12 -12 24 24" className="xmas-crystal w-full h-full overflow-visible">
-            <g stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none">
                 {arms.map(a => (
                     <g key={a} transform={`rotate(${a})`}>
                         <line x1="0" y1="0" x2="0" y2="-10.5" strokeWidth="1.3" />
@@ -21,7 +21,7 @@ function Crystal({ kind }: { kind: number }) {
                         )}
                         {kind === 1 && (
                             // Star plate: a diamond at each tip
-                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="0.9" fill="#ffffff" fillOpacity="0.55" />
+                            <path d="M0 -11 L1.6 -8.6 L0 -6.2 L-1.6 -8.6 Z" strokeWidth="0.9" fill="currentColor" fillOpacity="0.55" />
                         )}
                         {kind === 2 && (
                             // Fern: long feathery branches
@@ -35,9 +35,9 @@ function Crystal({ kind }: { kind: number }) {
                     </g>
                 ))}
                 {kind === 1 ? (
-                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="0.9" fill="#ffffff" fillOpacity="0.6" />
+                    <polygon points="0,-3 2.6,-1.5 2.6,1.5 0,3 -2.6,1.5 -2.6,-1.5" strokeWidth="0.9" fill="currentColor" fillOpacity="0.6" />
                 ) : (
-                    <circle r="1.5" fill="#ffffff" stroke="none" />
+                    <circle r="1.5" fill="currentColor" stroke="none" />
                 )}
             </g>
         </svg>
@@ -51,7 +51,8 @@ function Crystal({ kind }: { kind: number }) {
  * - .xmas-flake    falls straight down at its own steady speed,
  * - .xmas-sway     drifts left and right, easing at each end,
  * - .xmas-crystal  turns slowly.
- * Small flakes are further away: slower, fainter and slightly soft. Pure CSS,
+ * Small flakes are further away: slower and fainter. Colour comes from
+ * .xmas-flake: deep blue in light mode, white in dark mode. Pure CSS,
  * no canvas and no per-frame JS.
  *
  * Renders nothing on the server and nothing for users who ask for reduced motion.
@@ -114,8 +115,7 @@ export function Snowfall({
                             left: `${(r(5) * 100).toFixed(2)}%`,
                             width: size,
                             height: size,
-                            opacity: (0.5 + depth * 0.5).toFixed(2),
-                            filter: depth < 0.3 ? 'blur(0.5px)' : undefined,
+                            opacity: (0.65 + depth * 0.35).toFixed(2),
                             animationDuration: `${fallSecs.toFixed(1)}s`,
                             // Negative delay: the page opens mid-snowfall rather
                             // than with every flake starting at the top together.
