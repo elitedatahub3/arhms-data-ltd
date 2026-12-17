@@ -17,6 +17,8 @@ import { useUI } from '@/contexts/ui-context'
 import { AiAssistant } from '@/components/dashboard/ai-assistant/ai-assistant'
 import { SuspendedAccount } from '@/components/dashboard/SuspendedAccount'
 import { CopyrightFooter } from '@/components/CopyrightFooter'
+import { FestiveContext } from '@/components/festive/FestiveContext'
+import { Snowfall } from '@/components/festive/Snowfall'
 
 
 export default function DashboardLayout({
@@ -58,15 +60,25 @@ export default function DashboardLayout({
         return window.localStorage.getItem('rc_only_mode') === 'true'
     })
     const [rcSettingLoaded, setRcSettingLoaded] = useState(false)
+    // Christmas theme: seeded from the last-known value for the same reason.
+    const [festive, setFestive] = useState(() => {
+        if (typeof window === 'undefined') return false
+        return window.localStorage.getItem('xmas_theme') === 'true'
+    })
 
     useEffect(() => {
-        fetch('/api/admin-settings?keys=results_checker_only_mode')
+        fetch('/api/admin-settings?keys=results_checker_only_mode,christmas_theme_enabled')
             .then(r => r.ok ? r.json() : null)
             .then(data => {
                 if (data) {
                     const rcOn = String(data.results_checker_only_mode) === 'true'
                     setResultsCheckerOnly(rcOn)
-                    try { window.localStorage.setItem('rc_only_mode', rcOn ? 'true' : 'false') } catch {}
+                    const xmasOn = String(data.christmas_theme_enabled) === 'true'
+                    setFestive(xmasOn)
+                    try {
+                        window.localStorage.setItem('rc_only_mode', rcOn ? 'true' : 'false')
+                        window.localStorage.setItem('xmas_theme', xmasOn ? 'true' : 'false')
+                    } catch {}
                 }
             })
             .catch(() => {})
@@ -181,7 +193,9 @@ export default function DashboardLayout({
     }
 
     return (
+        <FestiveContext.Provider value={festive}>
         <div className="min-h-screen relative">
+            {festive && <Snowfall />}
             <PushNotificationManager />
             <AgentExpiryModal />
             <DashboardSidebar />
@@ -202,5 +216,6 @@ export default function DashboardLayout({
             {!rcRestricted && !isSubAgent && <AiAssistant />}
             {/* <SupportChatWidget /> */}
         </div>
+        </FestiveContext.Provider>
     )
 }

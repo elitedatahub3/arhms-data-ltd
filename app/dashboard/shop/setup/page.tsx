@@ -20,6 +20,7 @@ import {
 import { cn, normalizeWhatsAppNumber } from '@/lib/utils'
 import { shopUrl as buildShopUrl } from '@/lib/shop-url'
 import { toast } from 'sonner'
+import { ShopChristmasToggle } from '@/components/shop/ShopChristmasToggle'
 
 
 // ─── Brand Presets ────────────────────────────────────────────────────────────
@@ -1065,6 +1066,9 @@ export default function ShopSetupPage() {
                                 <span className="text-xs font-mono text-muted-foreground">{form.brand_color}</span>
                             </div>
                         </div>
+
+                        {/* Christmas opt-out — renders only while the admin theme is on */}
+                        {existingShopId && <ShopChristmasToggle />}
 
                         {/* Divider Selector */}
                         <div>

@@ -2,6 +2,7 @@ import { getPublicConfig } from '@/lib/public-config'
 import { createServerClient } from '@/lib/supabase'
 import nextDynamic from 'next/dynamic'
 import { unstable_cache } from 'next/cache'
+import { Snowfall } from '@/components/festive/Snowfall'
 
 // Lazy-load the 44KB LandingClientShell so it's split into a separate
 // JS chunk — prevents tab crashes on low-end phones with 512MB RAM
@@ -57,11 +58,14 @@ export default async function HomePage() {
     // straight to /dashboard/results-checker.
     if (config.landingRcOnlyEnabled) {
         return (
-            <ResultCheckerLanding
-                initialAdminPhone={config.whatsappAdminNumber}
-                initialWhatsappGroupLink={config.whatsappGroupLink}
-                initialWhatsappChannelLink={config.whatsappChannelLink}
-            />
+            <>
+                {config.christmasThemeEnabled && <Snowfall />}
+                <ResultCheckerLanding
+                    initialAdminPhone={config.whatsappAdminNumber}
+                    initialWhatsappGroupLink={config.whatsappGroupLink}
+                    initialWhatsappChannelLink={config.whatsappChannelLink}
+                />
+            </>
         )
     }
 
@@ -94,6 +98,7 @@ export default async function HomePage() {
             initialPlanPrices={config.upgradePrices}
             initialWhatsappGroupLink={config.whatsappGroupLink}
             initialWhatsappChannelLink={config.whatsappChannelLink}
+            festive={config.christmasThemeEnabled}
         />
     )
 }

@@ -42,6 +42,11 @@ import { AnnouncementModal } from '@/components/announcements/announcement-modal
 import type { AnnouncementTone } from '@/lib/announcement-tones'
 import { isUssdEnabled } from '@/lib/ussd-availability'
 import StorefrontBundles from '@/components/shop/storefront-bundles'
+import { Snowfall } from '@/components/festive/Snowfall'
+import { SantaHat } from '@/components/festive/SantaHat'
+import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { Bauble, HangingStar } from '@/components/festive/HangingOrnaments'
+import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
 
 const ShopPwaInstallPrompt = dynamic(() => import('@/components/ShopPwaInstallPrompt'), { ssr: false })
 
@@ -148,6 +153,8 @@ interface Props {
     packages: Package[]
     adminSettings: Record<string, string>
     initialAnnouncement?: StorefrontAnnouncement | null
+    /** Christmas decorations: admin switch on and the owner has not opted out. */
+    festive?: boolean
 }
 
 interface StorefrontAnnouncement {
@@ -252,7 +259,7 @@ const getNetworkCardStyle = (net: string) => {
     }
 }
 
-export default function ShopStorefront({ shop, packages, adminSettings, initialAnnouncement = null }: Props) {
+export default function ShopStorefront({ shop, packages, adminSettings, initialAnnouncement = null, festive = false }: Props) {
     const searchParams = useSearchParams()
     
     // Data State
@@ -1390,6 +1397,16 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                 <div className="flex items-center gap-3">
                     <ThemeToggle />
                 </div>
+                {festive && (
+                    <>
+                        <IcicleEdge garland className="absolute inset-x-0 top-full" />
+                        {/* Both on the left: the hero's announcement bell sits top-right. */}
+                        <span aria-hidden="true" className="pointer-events-none absolute left-0 top-full h-0 w-full">
+                            <Bauble className="left-5 top-0" />
+                            <HangingStar className="left-16 top-0" />
+                        </span>
+                    </>
+                )}
             </header>
 
             {/* Sidebar Overlay */}
@@ -1489,7 +1506,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                         <div className="absolute inset-0 bg-gradient-to-b from-[#06080f]/50 via-transparent to-[#0a0f1c]/50" />
                     </div>
                 )}
-                
+                {festive && <Snowfall scoped fall={360} />}
+
                 {/* Top Navigation inside Hero (Notification Bell) */}
                 <div className="relative z-20 flex items-center justify-end px-6 max-w-2xl mx-auto mb-2">
                     <button 
@@ -1505,17 +1523,21 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                 </div>
 
                 <div className="relative z-10 max-w-2xl mx-auto px-6 text-center mt-0">
-                    {shop.logo_url ? (
-                        <div className="relative w-20 h-20 mx-auto rounded-[1.2rem] overflow-hidden bg-black/20 shadow-2xl mb-3 border border-white/10 backdrop-blur-sm">
-                            <Image src={shop.logo_url} alt="Logo" fill className="object-contain" />
-                        </div>
-                    ) : (
-                        <div className="w-20 h-20 mx-auto rounded-[1.2rem] bg-black/20 flex items-center justify-center shadow-2xl mb-3 border border-white/10 backdrop-blur-sm">
-                            <ShoppingCart className="w-8 h-8 text-white" />
-                        </div>
-                    )}
+                    <div className="relative w-20 h-20 mx-auto mb-3">
+                        {shop.logo_url ? (
+                            <div className="relative w-20 h-20 rounded-[1.2rem] overflow-hidden bg-black/20 shadow-2xl border border-white/10 backdrop-blur-sm">
+                                <Image src={shop.logo_url} alt="Logo" fill className="object-contain" />
+                            </div>
+                        ) : (
+                            <div className="w-20 h-20 rounded-[1.2rem] bg-black/20 flex items-center justify-center shadow-2xl border border-white/10 backdrop-blur-sm">
+                                <ShoppingCart className="w-8 h-8 text-white" />
+                            </div>
+                        )}
+                        {festive && <SantaHat className="absolute -top-7 -right-8 w-16 rotate-[18deg]" />}
+                    </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white drop-shadow-md mb-1.5 tracking-tight uppercase">{shop.shop_name}</h1>
                     <p className="text-white/90 text-[11px] sm:text-[13px] font-medium max-w-md mx-auto leading-tight">{shop.description}</p>
+                    {festive && <SeasonsGreetingsBadge className="mt-3" />}
                 </div>
                 <DividerSVG style={shop.divider_style} fillClass="fill-gray-50 dark:fill-[#0a0f1c]" />
             </div>

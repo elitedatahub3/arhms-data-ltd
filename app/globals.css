@@ -948,6 +948,37 @@
   }
 }
 
+/* ── Christmas theme (components/festive) ─────────────────────────────────
+   Only rendered while admin_settings.christmas_theme_enabled is 'true'. Flakes
+   are soft white discs with a faint blue ring so they read on the light
+   surfaces as well as the dark ones. Snowfall.tsx skips rendering entirely
+   under reduced motion; the swing just stops via the rule below. */
+.xmas-flake {
+  position: absolute;
+  top: -16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.55), 0 1px 3px rgba(30, 64, 175, 0.18);
+  will-change: transform;
+  animation-name: xmas-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes xmas-fall {
+  0%   { transform: translate3d(0, 0, 0); }
+  50%  { transform: translate3d(var(--xmas-drift, 20px), calc(var(--xmas-fall, 105vh) / 2), 0); }
+  100% { transform: translate3d(0, var(--xmas-fall, 105vh), 0); }
+}
+.xmas-swing {
+  transform-origin: top center;
+  animation: xmas-swing 3.2s ease-in-out infinite alternate;
+}
+.xmas-swing-slow { animation-duration: 4.1s; }
+@keyframes xmas-swing {
+  from { transform: rotate(-7deg); }
+  to   { transform: rotate(7deg); }
+}
+
 /* Disable motion for users who have enabled Reduce Motion (Android
    accessibility / iOS). This used to name three specific classes, which meant
    the ~51 tailwindcss-animate `animate-in` usages and 239 `transition-all`

@@ -27,6 +27,10 @@ import {
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { HeroCarousel } from '@/components/landing/HeroCarousel'
+import { Snowfall } from '@/components/festive/Snowfall'
+import { SantaHat } from '@/components/festive/SantaHat'
+import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { HangingOrnaments } from '@/components/festive/HangingOrnaments'
 
 interface LandingClientShellProps {
     initialGuestUrl: string
@@ -34,6 +38,8 @@ interface LandingClientShellProps {
     initialPlanPrices?: Record<TierId, number>
     initialWhatsappGroupLink?: string
     initialWhatsappChannelLink?: string
+    /** Christmas theme (admin_settings.christmas_theme_enabled). */
+    festive?: boolean
 }
 
 type TierId = '3d' | '14d' | '30d' | 'permanent'
@@ -81,6 +87,7 @@ export function LandingClientShell({
     initialGuestUrl,
     initialAdminPhone,
     initialPlanPrices,
+    festive = false,
 }: LandingClientShellProps) {
     const router = useRouter()
     const [headerScrolled, setHeaderScrolled] = useState(false)
@@ -127,12 +134,21 @@ export function LandingClientShell({
                 'fixed top-0 w-full z-[100] transition-[background-color,border-color,box-shadow] duration-200 h-16 sm:h-20 flex items-center',
                 headerScrolled ? 'border-b shadow-sm border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#020617]/95' : 'bg-transparent'
             )}>
+                {festive && (
+                    <>
+                        <IcicleEdge garland className="absolute inset-x-0 top-full" />
+                        <HangingOrnaments />
+                    </>
+                )}
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 w-full flex items-center justify-between">
                     <a href="#" className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-md flex-shrink-0">
-                            <div className="relative w-7 h-7 sm:w-8 sm:h-8">
-                                <InstantLogo alt="ARHMS Logo" />
+                        <div className="relative flex-shrink-0">
+                            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-md">
+                                <div className="relative w-7 h-7 sm:w-8 sm:h-8">
+                                    <InstantLogo alt="ARHMS Logo" />
+                                </div>
                             </div>
+                            {festive && <SantaHat className="absolute -top-3.5 -right-3 w-7 rotate-[20deg]" />}
                         </div>
                         <span className="font-black text-sm sm:text-base lg:text-lg tracking-tight truncate text-[#111111] dark:text-white">
                             ARHMS <span className="hidden sm:inline" style={{ color: BRAND_BLUE }}>TECHNOLOGIES</span>
@@ -170,7 +186,8 @@ export function LandingClientShell({
             </nav>
 
             {/* ══ HERO ══════════════════════════════════════════════════════════════ */}
-            <HeroCarousel guestUrl={guestUrl} isValidGuestUrl={isValidGuestUrl} />
+            {festive && <Snowfall />}
+            <HeroCarousel guestUrl={guestUrl} isValidGuestUrl={isValidGuestUrl} festive={festive} />
 
             {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════ */}
             <section className="dark-mirror-section py-28 px-6 lg:px-10">

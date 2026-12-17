@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { InstantLogo } from '@/components/InstantLogo'
 import { cn } from '@/lib/utils'
+import { SantaHat } from '@/components/festive/SantaHat'
+import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
 import {
     CheckCircle2,
     Code2,
@@ -108,7 +110,7 @@ function AndroidIcon({ className }: { className?: string }) {
     )
 }
 
-export function HeroCarousel({ guestUrl, isValidGuestUrl }: { guestUrl: string; isValidGuestUrl: boolean }) {
+export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { guestUrl: string; isValidGuestUrl: boolean; festive?: boolean }) {
     const [slide, setSlide] = useState(0)
     // A ref, not state: recording where a touch began must not re-render anything.
     const touchStartX = useRef<number | null>(null)
@@ -173,10 +175,13 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl }: { guestUrl: string; 
             <div className="relative z-10 w-full max-w-sm mx-auto flex flex-col items-center gap-4 sm:max-w-lg">
 
                 {/* Logo */}
-                <div className="w-[88px] h-[88px] rounded-full overflow-hidden flex items-center justify-center" style={{ backgroundColor: '#fff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15), 0 20px 60px rgba(0,0,0,0.35)' }}>
-                    <div className="relative w-16 h-16">
-                        <InstantLogo alt="ARHMS Logo" />
+                <div className="relative">
+                    <div className="w-[88px] h-[88px] rounded-full overflow-hidden flex items-center justify-center" style={{ backgroundColor: '#fff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15), 0 20px 60px rgba(0,0,0,0.35)' }}>
+                        <div className="relative w-16 h-16">
+                            <InstantLogo alt="ARHMS Logo" />
+                        </div>
                     </div>
+                    {festive && <SantaHat className="absolute -top-8 -right-9 w-[76px] rotate-[18deg]" />}
                 </div>
 
                 {/* Brand name */}
@@ -188,6 +193,8 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl }: { guestUrl: string; 
                         Smart Solutions. Endless Possibilities.
                     </p>
                 </div>
+
+                {festive && <SeasonsGreetingsBadge />}
 
                 {/* Badge */}
                 <div className="flex items-center gap-2 px-4 py-2 rounded-full border bg-[#2563eb]/5 dark:bg-white/5 border-[#2563eb]/30">

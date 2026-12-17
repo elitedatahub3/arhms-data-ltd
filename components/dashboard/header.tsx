@@ -21,9 +21,14 @@ import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { Menu, X, Bell, User, Settings, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useFestive } from '@/components/festive/FestiveContext'
+import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { HangingOrnaments } from '@/components/festive/HangingOrnaments'
+import { SantaHat } from '@/components/festive/SantaHat'
 
 export function DashboardHeader() {
     const { dbUser, signOut, isAdmin, isSubAdmin, isSubAgent } = useAuth()
+    const festive = useFestive()
     const { toggleSidebar, isCollapsed, isInternalSidebarOpen } = useUI()
     const [unreadCount, setUnreadCount] = useState(0)
 
@@ -91,6 +96,12 @@ export function DashboardHeader() {
             // Desktop only: offset header by sidebar width
             isCollapsed ? 'lg:left-20' : 'lg:left-[260px]',
         )}>
+            {festive && (
+                <>
+                    <IcicleEdge garland className="absolute inset-x-0 top-full" />
+                    <HangingOrnaments />
+                </>
+            )}
             <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                     <Button
@@ -186,14 +197,17 @@ export function DashboardHeader() {
                                         {isSubAgent ? 'Sub-Agent' : currentRole.label}
                                     </span>
                                 </div>
-                                <Avatar className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg border-2 border-border/50 group-hover:border-primary/50 transition-all overflow-hidden">
-                                    <AvatarFallback className={cn(
-                                        'bg-gradient-to-br text-white font-black text-xs flex items-center justify-center',
-                                        currentRole.gradient
-                                    )}>
-                                        <currentRole.icon className="w-4 h-4" />
-                                    </AvatarFallback>
-                                </Avatar>
+                                <span className="relative">
+                                    <Avatar className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg border-2 border-border/50 group-hover:border-primary/50 transition-all overflow-hidden">
+                                        <AvatarFallback className={cn(
+                                            'bg-gradient-to-br text-white font-black text-xs flex items-center justify-center',
+                                            currentRole.gradient
+                                        )}>
+                                            <currentRole.icon className="w-4 h-4" />
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    {festive && <SantaHat className="absolute -top-3.5 -right-3 w-7 rotate-[20deg]" />}
+                                </span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="w-64 mt-2 p-2 rounded-2xl border-border/50 shadow-premium" align="end">

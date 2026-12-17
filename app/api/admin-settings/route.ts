@@ -63,6 +63,8 @@ export async function GET(request: Request) {
             'footer_branding_text',
             'dealer_promo_enabled',
             'landing_rc_only_enabled',
+            // Seasonal decorations; read by the dashboard layout for every user.
+            'christmas_theme_enabled',
             'skip_google_oauth_otp',
             'special_mtn_mashup_hidden',
             'express_mtn_hidden',

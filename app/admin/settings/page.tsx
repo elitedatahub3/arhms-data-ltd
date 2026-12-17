@@ -39,6 +39,7 @@ export default function AdminSettingsPage() {
     const [storefrontAfaEnabled, setStorefrontAfaEnabled] = useState(false)
     const [dealerPromoEnabled, setDealerPromoEnabled] = useState(false)
     const [landingRcOnlyEnabled, setLandingRcOnlyEnabled] = useState(false)
+    const [christmasThemeEnabled, setChristmasThemeEnabled] = useState(false)
     const [supportEmail, setSupportEmail] = useState('')
     const [guestStorefrontUrl, setGuestStorefrontUrl] = useState('')
     const [whatsappGroupLink, setWhatsappGroupLink] = useState('')
@@ -139,6 +140,7 @@ export default function AdminSettingsPage() {
             setStorefrontUssdCard(settingsMap.storefront_ussd_card_enabled !== 'false')
             setDealerPromoEnabled(settingsMap.dealer_promo_enabled === 'true')
             setLandingRcOnlyEnabled(settingsMap.landing_rc_only_enabled === 'true')
+            setChristmasThemeEnabled(settingsMap.christmas_theme_enabled === 'true')
             setSupportEmail(settingsMap.support_email || '')
             setGuestStorefrontUrl(settingsMap.guest_storefront_url || `${process.env.NEXT_PUBLIC_APP_URL || ''}/shop/demo`)
             setWhatsappGroupLink(settingsMap.whatsapp_group_link || '')
@@ -200,6 +202,7 @@ export default function AdminSettingsPage() {
             { key: 'storefront_afa_enabled', value: String(storefrontAfaEnabled) },
             { key: 'dealer_promo_enabled', value: String(dealerPromoEnabled) },
             { key: 'landing_rc_only_enabled', value: String(landingRcOnlyEnabled) },
+            { key: 'christmas_theme_enabled', value: String(christmasThemeEnabled) },
             { key: 'support_email', value: supportEmail },
             { key: 'guest_storefront_url', value: guestStorefrontUrl },
             { key: 'whatsapp_group_link', value: whatsappGroupLink },
@@ -390,6 +393,13 @@ export default function AdminSettingsPage() {
                                     <p className="text-sm text-muted-foreground">When ON, the homepage advertises only the Results Checker product. When OFF, the full ARHMS landing page is shown.</p>
                                 </div>
                                 <Switch checked={landingRcOnlyEnabled} onCheckedChange={setLandingRcOnlyEnabled} />
+                            </div>
+                            <div className="flex items-center justify-between p-4 border rounded-lg">
+                                <div className="space-y-0.5">
+                                    <Label className="text-base">Christmas theme 🎄</Label>
+                                    <p className="text-sm text-muted-foreground">When ON, the homepage, every dashboard and every storefront get snow, Santa hats, icicles and a Season&apos;s Greetings badge. Shop owners can turn it off for their own shop in Shop Setup. Turn it OFF after the holidays.</p>
+                                </div>
+                                <Switch checked={christmasThemeEnabled} onCheckedChange={setChristmasThemeEnabled} />
                             </div>
                         </CardContent>
                     </Card>

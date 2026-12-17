@@ -37,6 +37,8 @@ export interface PublicConfigData {
     standardBundlesEnabled: boolean
     /** Top Performers leaderboard switch, read server-side like the two above. */
     topPerformersEnabled: boolean
+    /** Seasonal Christmas decorations on the landing page, dashboard and storefronts. */
+    christmasThemeEnabled: boolean
 }
 
 const PUBLIC_SETTING_KEYS = [
@@ -132,6 +134,7 @@ const fallbackConfig: PublicConfigData = {
     ussdEnabled: false,
     standardBundlesEnabled: false,
     topPerformersEnabled: false,
+    christmasThemeEnabled: false,
 }
 
 let publicConfigClient: SupabaseClient | null = null
@@ -265,6 +268,28 @@ async function readTopPerformersNav(): Promise<boolean> {
     }
 }
 
+/**
+ * Whether the Christmas decorations show. Read straight from admin_settings like
+ * the switches above, so the key never has to be added to the public view. Fails
+ * to OFF: a missing decoration costs nothing.
+ */
+async function readChristmasTheme(): Promise<boolean> {
+    const client = getUssdSwitchClient()
+    if (!client) return false
+    try {
+        const { data, error } = await client
+            .from('admin_settings')
+            .select('value')
+            .eq('key', 'christmas_theme_enabled')
+            .maybeSingle()
+        if (error) throw error
+        return (data as { value: string } | null)?.value === 'true'
+    } catch {
+        console.error('[PublicConfig] Unable to read the Christmas theme switch; leaving it off')
+        return false
+    }
+}
+
 function mapRows(rows: Array<{ key: string; value: string }>) {
     return rows.reduce<Record<string, string>>((acc, row) => {
         acc[row.key] = row.value
@@ -280,7 +305,7 @@ function parsePrice(value: string | undefined, fallback: number) {
 async function fetchPublicConfig(): Promise<PublicConfigData> {
     try {
         const supabase = getPublicConfigClient()
-        const [{ data: settingsRows, error: settingsError }, { data: announcementRows, error: announcementsError }, ussdSwitchValue, standardBundlesEnabled, topPerformersEnabled] = await Promise.all([
+        const [{ data: settingsRows, error: settingsError }, { data: announcementRows, error: announcementsError }, ussdSwitchValue, standardBundlesEnabled, topPerformersEnabled, christmasThemeEnabled] = await Promise.all([
             supabase
                 .from('public_admin_settings')
                 .select('key, value')
@@ -295,6 +320,7 @@ async function fetchPublicConfig(): Promise<PublicConfigData> {
             readUssdSwitchValue(),
             readStandardBundlesNav(),
             readTopPerformersNav(),
+            readChristmasTheme(),
         ])
 
         if (settingsError) throw settingsError
@@ -355,6 +381,7 @@ async function fetchPublicConfig(): Promise<PublicConfigData> {
             ussdEnabled,
             standardBundlesEnabled,
             topPerformersEnabled,
+            christmasThemeEnabled,
         }
     } catch {
         console.error('[PublicConfig] Unable to fetch public config; using fallback values')
@@ -371,7 +398,8 @@ export const getCachedPublicConfig = unstable_cache(
     // deploy instead of waiting out a cached 'off'.
     // v5: added standardBundlesEnabled.
     // v6: added topPerformersEnabled.
-    ['public-config-v6'],
+    // v7: added christmasThemeEnabled.
+    ['public-config-v7'],
     {
         revalidate: PUBLIC_CONFIG_REVALIDATE_SECONDS,
         tags: [PUBLIC_CONFIG_CACHE_TAG],

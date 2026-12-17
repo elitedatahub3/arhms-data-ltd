@@ -35,6 +35,9 @@ import { TodaysOrdersSummary } from '@/components/dashboard/TodaysOrdersSummary'
 import { DeliveryStatusCard } from '@/components/delivery/DeliveryStatusCard'
 import { DealerWelcomeModal } from '@/components/dashboard/DealerWelcomeModal'
 import { DealerExpiryBanner } from '@/components/dashboard/DealerExpiryBanner'
+import { useFestive } from '@/components/festive/FestiveContext'
+import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
 
 interface DashboardStats {
     totalOrders: number
@@ -69,6 +72,7 @@ interface ShopStatus {
 
 export default function DashboardPage() {
     const { dbUser, isSubAgent } = useAuth()
+    const festive = useFestive()
     const { isPageAccessible } = usePageAccess()
     const [stats, setStats] = useState<DashboardStats | null>(null)
     const [isLoading, setIsLoading] = useState(true)
@@ -279,8 +283,13 @@ export default function DashboardPage() {
             {/* Header Section with Tutorial Button */}
             <div className="flex items-center justify-between gap-4">
                 <div>
+                    {festive && <SeasonsGreetingsBadge className="mb-3" />}
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Dashboard</h2>
-                    <p className="text-sm font-medium text-muted-foreground mt-1">Manage your business and track your performance</p>
+                    <p className="text-sm font-medium text-muted-foreground mt-1">
+                        {festive
+                            ? `Merry Christmas${dbUser?.first_name ? `, ${dbUser.first_name}` : ''}! 🎄 Here's to a great season of sales.`
+                            : 'Manage your business and track your performance'}
+                    </p>
                 </div>
             </div>
 
@@ -297,6 +306,7 @@ export default function DashboardPage() {
             <div className="grid lg:grid-cols-3 gap-6">
                 <Card id="wallet-card" className="lg:col-span-2 overflow-hidden border border-border/70 shadow-sm bg-gradient-to-br from-primary to-blue-700 dark:to-blue-800 group">
                     <CardContent className="p-8 relative">
+                        {festive && <IcicleEdge className="absolute inset-x-0 top-0" />}
                         {/* Decorative pattern */}
                         <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
                         <div className="absolute bottom-0 left-0 w-32 h-32 bg-black/20 rounded-full blur-2xl -ml-16 -mb-16 pointer-events-none" />

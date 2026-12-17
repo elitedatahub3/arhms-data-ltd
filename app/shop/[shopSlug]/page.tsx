@@ -103,6 +103,7 @@ export default async function ShopPage({ params }: Props) {
             'bundles_enabled_telecel',
             'bundles_enabled_at',
             'bundles_provider_mtn',
+            'christmas_theme_enabled',
         ]) as any)
 
     // Read on its own so a database without migration 20261127020000 (no such
@@ -117,6 +118,20 @@ export default async function ShopPage({ params }: Props) {
     const adminSettingsMap: Record<string, string> = {}
     for (const row of adminSettings || []) {
         adminSettingsMap[row.key] = row.value
+    }
+
+    // Christmas decorations: the admin switch, unless this owner opted out. The
+    // owner's flag is read on its own, and only while the switch is on, so a
+    // database without migration 20261216000000 (no column yet) just decorates
+    // every shop instead of breaking the page.
+    let festive = adminSettingsMap['christmas_theme_enabled'] === 'true'
+    if (festive) {
+        const { data: decorRow, error: decorError } = await (supabaseAdmin
+            .from('shop_profiles')
+            .select('christmas_decor')
+            .eq('id', shop.id)
+            .maybeSingle() as any)
+        if (!decorError && decorRow?.christmas_decor === false) festive = false
     }
 
     const storefrontSetting = adminSettingsMap['page_access_storefront']
@@ -299,7 +314,7 @@ export default async function ShopPage({ params }: Props) {
 
     return (
         <>
-            <ShopStorefront shop={{ ...shop, ownerRole }} packages={packages} adminSettings={adminSettingsMap} initialAnnouncement={initialAnnouncement} />
+            <ShopStorefront shop={{ ...shop, ownerRole }} packages={packages} adminSettings={adminSettingsMap} initialAnnouncement={initialAnnouncement} festive={festive} />
             {/* Renders nothing unless the storefront assistant is switched on for this shop. */}
             <ShopAssistant shopSlug={shop.shop_slug} brandColor={shop.brand_color} />
         </>
