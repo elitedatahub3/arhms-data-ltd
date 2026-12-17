@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { InstantLogo } from '@/components/InstantLogo'
 import { cn } from '@/lib/utils'
 import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
-import { SeasonsGreetingsBadge } from '@/components/festive/SeasonsGreetingsBadge'
+import { IcyCard } from '@/components/festive/IcyCard'
 import {
     CheckCircle2,
     Code2,
@@ -137,7 +137,11 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
         return () => clearInterval(t)
     }, [])
 
-    const cardBase = 'absolute inset-0 w-full rounded-3xl p-6 sm:p-8 text-left transition-[opacity,transform] duration-500'
+    const cardBase = cn(
+        'absolute inset-0 w-full rounded-3xl p-6 sm:p-8 text-left transition-[opacity,transform] duration-500',
+        // Room for the icicles above the card's text.
+        festive && 'pt-12 sm:pt-14',
+    )
     const slideState = (i: number) => slide === i
         ? 'opacity-100 translate-x-0 pointer-events-auto'
         : slide > i
@@ -201,8 +205,6 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                     </p>
                 </div>
 
-                {festive && <SeasonsGreetingsBadge />}
-
                 {/* Badge */}
                 <div className="flex items-center gap-2 px-4 py-2 rounded-full border bg-[#2563eb]/5 dark:bg-white/5 border-[#2563eb]/30">
                     <Zap className="w-3.5 h-3.5" style={{ color: BRAND_BLUE, fill: BRAND_BLUE }} />
@@ -213,7 +215,9 @@ export function HeroCarousel({ guestUrl, isValidGuestUrl, festive = false }: { g
                 <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 hidden dark:block" style={{ top: '8%', width: 440, height: 560, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(37,99,235,0.18) 0%, rgba(79,70,229,0.1) 40%, transparent 70%)', zIndex: 0 }} />
 
                 {/* ── Carousel ─────────────────────────────── */}
-                <div className="w-full relative z-10" style={{ minHeight: 640 }}>
+                <div className="w-full relative z-10" style={{ minHeight: festive ? 664 : 640 }}>
+                    {/* One sheet of ice over the frame the slides share, so it stays put as they change */}
+                    {festive && <IcyCard />}
 
                     {/* Slide 1 — Welcome */}
                     <div className={cn(cardBase, slideState(0), 'hero-slide-1')}>
