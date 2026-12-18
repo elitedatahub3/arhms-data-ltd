@@ -7,6 +7,20 @@ import { installAuthFetch } from '@/lib/auth-fetch'
 import { User as DBUser } from '@/types/supabase'
 import { clearPageMemory } from '@/lib/page-memory'
 
+/**
+ * Drops anything the service worker saved from this session. Nothing user-specific
+ * is saved any more (next.config.ts), but phones upgraded from the old rules may
+ * still hold copies until their new worker takes over.
+ */
+async function clearSavedPages() {
+    try {
+        if (typeof caches === 'undefined') return
+        await Promise.all(['apis', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'start-url'].map(name => caches.delete(name)))
+    } catch {
+        // Never block signing out.
+    }
+}
+
 // Same-origin /api/ calls also carry the session token — see lib/auth-fetch.ts.
 installAuthFetch()
 
@@ -317,6 +331,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setDbUser(null)
         setSession(null)
         clearPageMemory()
+        await clearSavedPages()
         // A full load, not router.push: the router remembers pages for a few minutes
         // (staleTimes in next.config.ts), and nothing may outlive the account.
         window.location.assign('/auth/login')

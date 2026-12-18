@@ -120,3 +120,13 @@ self.addEventListener('pushsubscriptionchange', (event) => {
         })
     })().catch(() => {}))
 })
+
+// Stores the previous caching rules filled: saved pages, page data, API answers
+// and a 48-file code store. Pages and the API are never saved now (next.config.ts),
+// and leftovers would keep serving old pages and old figures. Deleted once, when
+// this service worker takes over.
+const RETIRED_CACHES = ['apis', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'start-url', 'static-js-assets', 'next-static-js-assets']
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(Promise.all(RETIRED_CACHES.map((name) => caches.delete(name))).catch(() => {}))
+})

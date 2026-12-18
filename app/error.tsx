@@ -3,6 +3,13 @@
 import { useEffect } from 'react'
 import { RefreshCw } from 'lucide-react'
 
+const RELOADED_KEY = 'arhms-code-reload'
+
+function isCodeLoadFailure(error: Error) {
+    const text = `${error?.name ?? ''} ${error?.message ?? ''}`
+    return /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module|Importing a module script failed/i.test(text)
+}
+
 export default function Error({
     error,
     reset,
@@ -10,9 +17,18 @@ export default function Error({
     error: Error & { digest?: string }
     reset: () => void
 }) {
+    const codeMissing = isCodeLoadFailure(error)
+
     useEffect(() => {
         console.error('[AppError]', error)
-    }, [error])
+        // A piece of the app's code failed to download, usually because a new
+        // version went live. A full reload fetches the current code; re-rendering
+        // cannot. Once per tab session, so a real outage can never loop.
+        if (codeMissing && !sessionStorage.getItem(RELOADED_KEY)) {
+            sessionStorage.setItem(RELOADED_KEY, '1')
+            window.location.reload()
+        }
+    }, [error, codeMissing])
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center text-foreground px-6 text-center">
@@ -28,7 +44,9 @@ export default function Error({
                     </p>
                 </div>
                 <button
-                    onClick={reset}
+                    // A full reload, not reset(): re-rendering cannot fetch code that
+                    // failed to download, so Try Again used to change nothing.
+                    onClick={() => window.location.reload()}
                     className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-black uppercase tracking-widest text-xs h-12 px-8 rounded-2xl shadow-lg hover:scale-105 active:scale-95 transition-all"
                 >
                     <RefreshCw className="w-4 h-4" />

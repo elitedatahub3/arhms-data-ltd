@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { endNav } from "@/lib/nav-pending"
+import { isUpdateReady } from "@/lib/app-version"
 
 /**
  * Thin top progress bar for client navigations.
@@ -55,6 +56,15 @@ export function NavProgress() {
             if (url.origin !== window.location.origin) return
             // Same page (or a hash jump on it) — nothing is going to load.
             if (url.pathname === window.location.pathname && url.search === window.location.search) return
+
+            // A newer version is live (components/version-watch.tsx): open the page
+            // with a full load, so it arrives in the new version.
+            if (isUpdateReady()) {
+                e.preventDefault()
+                e.stopPropagation()
+                window.location.assign(url.href)
+                return
+            }
 
             clearTimers()
             go("loading")

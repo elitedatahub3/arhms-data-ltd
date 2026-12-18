@@ -20,6 +20,7 @@ import { AuthProvider } from '@/contexts/auth-context'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
 import { NavProgress } from '@/components/ui/nav-progress'
+import { VersionWatch } from '@/components/version-watch'
 import PwaInstallPrompt from '@/components/pwa-install-prompt'
 import { UIProvider } from '@/contexts/ui-context'
 import { SWRProvider } from '@/components/swr-provider'
@@ -112,6 +113,7 @@ export default function RootLayout({
                                 <NavProgress />
                             </Suspense>
                             {children}
+                            <VersionWatch />
                             <SystemAnnouncementModal />
                             <PwaInstallPrompt />
                             <OfflineModal />

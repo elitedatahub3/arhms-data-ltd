@@ -3,6 +3,20 @@ import withPWA from '@ducanh2912/next-pwa'
 import withBundleAnalyzer from '@next/bundle-analyzer'
 import { withBotId } from 'botid/next/config'
 import path from 'path'
+import fs from 'fs'
+
+// This build's stamp: the same value scripts/build-id.mjs writes into
+// public/version.json before the build. The app compares the two to notice that a
+// newer version is live (components/version-watch.tsx).
+const buildStamp = (() => {
+    const sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
+    if (sha) return sha
+    try {
+        return fs.readFileSync(path.join(process.cwd(), '.next-build-id'), 'utf8').trim()
+    } catch {
+        return 'dev'
+    }
+})()
 
 const supabaseImageHost = (() => {
     try {
@@ -14,6 +28,9 @@ const supabaseImageHost = (() => {
 })()
 
 const nextConfig: NextConfig = {
+    env: {
+        NEXT_PUBLIC_BUILD_ID: buildStamp,
+    },
     reactStrictMode: true,
     poweredByHeader: false,
     typescript: {
@@ -174,17 +191,49 @@ const withPWAConfig = withPWA({
     reloadOnOnline: false,
     disable: process.env.NODE_ENV === 'development',
     customWorkerSrc: path.resolve(process.cwd(), 'worker'),
-    // Keep the default caching rules; workboxOptions.runtimeCaching only adds the BotID rule in front.
+    // Never keep a copy of the start page: it is a page like any other (see below).
+    cacheStartUrl: false,
+    dynamicStartUrl: false,
+    // version.json must always come from the network: a stored copy would answer the
+    // "is a newer version live?" check with this build's own stamp, forever.
+    publicExcludes: ['!noprecache/**/*', '!version.json'],
+    // An offline page load shows this instead of a saved, possibly outdated page.
+    fallbacks: { document: '/offline.html' },
+    // Keep the default caching rules (fonts, pictures); the custom rules below run first.
     extendDefaultRuntimeCaching: true,
     workboxOptions: {
         disableDevLogs: true,
-        // Vercel BotID (shop assistant bot check): its challenge script changes on every
-        // load, so the service worker must never serve a cached copy, or real customers
-        // get classified as bots. Custom rules run before the defaults (which cache *.js).
         runtimeCaching: [
+            // Vercel BotID (shop assistant bot check): its challenge script changes on every
+            // load, so the service worker must never serve a cached copy, or real customers
+            // get classified as bots.
             {
                 urlPattern: /\/149e9513-01fa-4fb0-aad4-566afd725d1b\//,
                 handler: 'NetworkOnly',
+            },
+            // The app's code. Its file names change with every build, so a saved copy can
+            // never be out of date: keep plenty, for a month. The default kept only the
+            // last 48 .js files, so the app's own code fell out and patchy loads broke.
+            {
+                urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/_next/static/'),
+                handler: 'CacheFirst',
+                options: {
+                    cacheName: 'next-static',
+                    expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 },
+                    cacheableResponse: { statuses: [200] },
+                },
+            },
+            // Pages, page data and the API: always from the network, never a saved copy.
+            // The defaults saved them and served the copy whenever the network failed or
+            // (for the API) took over 10s: old pages that pointed at code from an old
+            // build opened blank or broken, old balances and orders showed on slow data,
+            // and one account's answers stayed on the phone after sign-out. Offline page
+            // loads get fallbacks.document instead. worker/index.js clears the old copies.
+            {
+                urlPattern: ({ url, sameOrigin }) =>
+                    sameOrigin && !url.pathname.startsWith('/_next/static/') && !/\.(?:png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|webmanifest)$/i.test(url.pathname),
+                handler: 'NetworkOnly',
+                options: {},
             },
         ],
         // Exclude the homepage HTML from the PWA cache.
