@@ -14,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { CopyrightFooter } from '@/components/CopyrightFooter'
 import { PushNotificationManager } from '@/components/PushNotificationManager'
 import { FestiveContext } from '@/components/festive/FestiveContext'
+import { BrandLogo } from '@/components/BrandLogo'
 
 export function AdminShell({
     children,
@@ -45,6 +46,10 @@ export function AdminShell({
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="space-y-4 w-full max-w-md p-8">
+                    {/* The logo, in its Santa hat while the theme is on, so the page
+                        is branded (and festive) from the first paint, before the
+                        login check lets the header appear. */}
+                    <BrandLogo festive={festive} className="justify-center mb-6" />
                     <Skeleton className="h-12 w-full" />
                     <Skeleton className="h-8 w-3/4" />
                     <Skeleton className="h-8 w-1/2" />
