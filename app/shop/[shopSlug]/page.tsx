@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import Image from 'next/image'
+import { Snowfall } from '@/components/festive/Snowfall'
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase'
 import { createRouteHandlerClient } from '@/lib/supabase-server'
@@ -314,6 +315,9 @@ export default async function ShopPage({ params }: Props) {
 
     return (
         <>
+            {/* Here, not in ShopStorefront: that shows a loading screen until its
+                code arrives, and the snow should be falling from the first paint. */}
+            {festive && <Snowfall />}
             <ShopStorefront shop={{ ...shop, ownerRole }} packages={packages} adminSettings={adminSettingsMap} initialAnnouncement={initialAnnouncement} festive={festive} />
             {/* Renders nothing unless the storefront assistant is switched on for this shop. */}
             <ShopAssistant shopSlug={shop.shop_slug} brandColor={shop.brand_color} />

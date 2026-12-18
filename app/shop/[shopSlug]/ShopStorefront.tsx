@@ -42,7 +42,6 @@ import { AnnouncementModal } from '@/components/announcements/announcement-modal
 import type { AnnouncementTone } from '@/lib/announcement-tones'
 import { isUssdEnabled } from '@/lib/ussd-availability'
 import StorefrontBundles from '@/components/shop/storefront-bundles'
-import { Snowfall } from '@/components/festive/Snowfall'
 import { SantaHat, HAT_ON_LOGO } from '@/components/festive/SantaHat'
 import { IcicleEdge } from '@/components/festive/IcicleEdge'
 import { Bauble, HangingStar } from '@/components/festive/HangingOrnaments'
@@ -1359,15 +1358,18 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
             <div className="min-h-screen flex items-center justify-center bg-[var(--brand-color)] theme-shop">
                 <style dangerouslySetInnerHTML={{ __html: `.theme-shop { --brand-color: ${safeBrandColor}; }` }} />
                 <div className="flex flex-col items-center gap-4">
-                    {shop.logo_url ? (
-                        <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/20">
-                            <Image src={shop.logo_url} alt={shop.shop_name} fill className="object-contain" />
-                        </div>
-                    ) : (
-                        <div className="w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center">
-                            <ShoppingCart className="w-8 h-8 text-white" />
-                        </div>
-                    )}
+                    <div className="relative w-16 h-16">
+                        {shop.logo_url ? (
+                            <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/20">
+                                <Image src={shop.logo_url} alt={shop.shop_name} fill className="object-contain" />
+                            </div>
+                        ) : (
+                            <div className="w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center">
+                                <ShoppingCart className="w-8 h-8 text-white" />
+                            </div>
+                        )}
+                        {festive && <SantaHat style={HAT_ON_LOGO} />}
+                    </div>
                     <div className="flex gap-1.5">
                         {[0, 1, 2].map(i => (
                             <div key={i} className={cn("w-2 h-2 rounded-full bg-white animate-bounce", ['[animation-delay:0s]', '[animation-delay:0.15s]', '[animation-delay:0.3s]'][i])} />
@@ -1382,9 +1384,6 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
         <div className="min-h-screen text-gray-900 dark:text-white theme-shop">
             <style dangerouslySetInnerHTML={{ __html: `.theme-shop { --brand-color: ${safeBrandColor}; }` }} />
             
-            {/* Whole page, not just the hero; sits under the header and dialogs */}
-            {festive && <Snowfall />}
-
             {/* Header / Nav */}
             <header className="sticky top-0 z-50 flex items-center justify-between p-3.5 bg-[#06080f] text-white shadow-md">
                 <div className="flex items-center gap-3">
