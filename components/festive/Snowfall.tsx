@@ -1,6 +1,3 @@
-'use client'
-
-import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 /** One arm of each crystal design, pointing up, with each stroke's width. */
@@ -36,94 +33,86 @@ const CRYSTAL_CSS = ARMS.map(
     (_, k) => `.xmas-k${k}{background-image:${crystal(k, '#5b7fc0')}}.dark .xmas-k${k}{background-image:${crystal(k, '#3b5170')}}`,
 ).join('')
 
+/** Side-to-side position at each of 12 steps down: two gentle sways per fall. */
+const SWAY = [0, 0.87, 0.87, 0, -0.87, -0.87, 0, 0.87, 0.87, 0, -0.87, -0.87, 0]
+
 /**
- * One flake's path: the full fall, two gentle sways and one turn. Plain numbers on
+ * The paths flakes share: fall, two sways and one full turn. Plain lengths on
  * purpose. The same keyframes written with CSS variables had to be worked out
  * again for every flake on every frame, which cost a slow phone a third of its speed.
  */
-function path(name: string, height: number, sway: number, turn: number) {
-    const steps = 12
-    const stops = Array.from({ length: steps + 1 }, (_, i) => {
-        const t = i / steps
-        const x = Math.sin(t * 4 * Math.PI) * sway
-        return `${(t * 100).toFixed(2)}%{transform:translate3d(${x.toFixed(1)}px,${(height * t).toFixed(1)}px,0) rotate(${(turn * t).toFixed(1)}deg)}`
+const PATHS: Array<[sway: number, turn: number]> = [[14, 360], [-20, -360], [28, 360], [-12, -360]]
+
+const PATH_CSS = PATHS.map(([sway, turn], k) => {
+    const last = SWAY.length - 1
+    const stops = SWAY.map((x, i) => {
+        const t = i / last
+        return `${(t * 100).toFixed(1)}%{transform:translate3d(${(x * sway).toFixed(1)}px,calc(${(t * 100).toFixed(1)}vh + ${(t * 60).toFixed(0)}px),0) rotate(${turn * t}deg)}`
     })
-    return `@keyframes ${name}{${stops.join('')}}`
+    return `@keyframes xmas-f${k}{${stops.join('')}}`
+}).join('')
+
+// Phones get the first 12. (The <style> is the first child, hence 14.)
+const DESKTOP_FLAKES = 22
+const LAYOUT_CSS =
+    '@media (max-width:639px){.xmas-snow>:nth-child(n+14){display:none}}' +
+    '@media (prefers-reduced-motion:reduce){.xmas-snow{display:none}}'
+
+/**
+ * Scatter, 0 to 1. Whole-number maths only: the server and the phone must get the
+ * same answer, and Math.sin is allowed to differ between browsers.
+ */
+function scatter(i: number, n: number) {
+    let h = Math.imul(i + 1, 374761393) ^ Math.imul(n + 1, 668265263)
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-/** Fewer flakes where they would cost the most: weak phones and data saver. */
-function flakeCount() {
-    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
-    if (nav.connection?.saveData || (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2) return 6
-    return window.innerWidth < 640 ? 12 : 22
-}
+const FLAKES = Array.from({ length: DESKTOP_FLAKES }, (_, i) => {
+    const depth = scatter(i, 1) // 0 = far, 1 = near
+    const size = Math.round(14 + depth * 13) // 14–27px
+    const fallSecs = 16 - depth * 7 + scatter(i, 2) * 3 // near flakes fall faster
+    return {
+        className: `xmas-flake xmas-k${i % ARMS.length}`,
+        style: {
+            // Golden-ratio steps: any first few flakes are already spread across the width.
+            left: `${(((i * 0.618034 + 0.07) % 1) * 98).toFixed(1)}%`,
+            width: size,
+            height: size,
+            opacity: (0.85 + depth * 0.15).toFixed(2),
+            animationName: `xmas-f${i % PATHS.length}`,
+            animationDuration: `${fallSecs.toFixed(1)}s`,
+            // Negative delay: the page opens mid-snowfall rather than with every
+            // flake starting at the top together.
+            animationDelay: `-${(scatter(i, 6) * fallSecs).toFixed(1)}s`,
+        } as React.CSSProperties,
+    }
+})
 
 /**
  * Falling snow: crystal snowflakes that drift down over the whole page.
  *
- * Built to stay out of the way of scrolling and taps. Each flake is one empty
- * element with a background image and ONE animation (.xmas-flake in globals.css)
- * that falls, sways and turns together. It used to be three nested animations
- * around an inline SVG, which alone took a slow phone from 59 to 23 frames a
- * second. Keep it to one animation per flake, with no filters.
+ * Plain HTML and CSS with no hooks, so the server sends it in the page and it is
+ * already falling at first paint. Keep it that way: starting it from an effect made
+ * it wait for the page's code to download, and on weak mobile data that looked like
+ * no snow at all.
  *
- * Starts as soon as the page is up. Renders nothing for users who ask for
- * reduced motion: the global rule in globals.css would leave the flakes stuck.
+ * Also built to stay out of the way of scrolling and taps: each flake is one empty
+ * element with a background image and ONE animation that falls, sways and turns
+ * together, and no filters. Three nested animations around an inline SVG took a slow
+ * phone from 59 to 23 frames a second.
+ *
+ * Hidden for users who ask for reduced motion.
  */
 export function Snowfall({ className }: { className?: string }) {
-    const [snow, setSnow] = useState<{ flakes: number; height: number } | null>(null)
-
-    useEffect(() => {
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-        // Just after the first paint. Do NOT wait for the window's load event: that
-        // waits for every picture, and on weak mobile data it held the snow back for
-        // over 30 seconds, which looked like no snow at all.
-        const timer = setTimeout(() => {
-            // The screen's long side, so turning the phone never leaves flakes stopping short.
-            const height = Math.max(window.innerHeight, window.innerWidth < 1024 ? Math.max(screen.width, screen.height) : 0)
-            setSnow({ flakes: flakeCount(), height: height + 60 })
-        }, 250)
-        return () => clearTimeout(timer)
-    }, [])
-
-    if (!snow) return null
-
-    const flakes = Array.from({ length: snow.flakes }, (_, i) => {
-        // Deterministic scatter, stable between renders. A sine hash: a
-        // linear one (i * a mod m) put neighbouring flakes on a diagonal line.
-        const r = (n: number) => {
-            const x = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453
-            return x - Math.floor(x)
-        }
-        const depth = r(1) // 0 = far, 1 = near
-        const size = Math.round(14 + depth * 13) // 14–27px
-        const fallSecs = 16 - depth * 7 + r(2) * 3 // near flakes fall faster
-        return {
-            className: `xmas-flake xmas-k${i % ARMS.length}`,
-            keyframes: path(`xmas-f${i}`, snow.height, (10 + r(9) * 20) * (r(7) > 0.5 ? 1 : -1), r(8) > 0.5 ? 360 : -360),
-            style: {
-                // Even columns with a random nudge: a few flakes still cover the width.
-                left: `${(((i + r(5)) / snow.flakes) * 100).toFixed(1)}%`,
-                width: size,
-                height: size,
-                opacity: (0.85 + depth * 0.15).toFixed(2),
-                animationName: `xmas-f${i}`,
-                animationDuration: `${fallSecs.toFixed(1)}s`,
-                // Negative delay: the page opens mid-snowfall rather than with
-                // every flake starting at the top together.
-                animationDelay: `-${(r(6) * fallSecs).toFixed(1)}s`,
-            } as React.CSSProperties,
-        }
-    })
-
     return (
         <div
             aria-hidden="true"
-            className={cn('pointer-events-none fixed inset-0 z-[35] overflow-hidden', className)}
+            className={cn('xmas-snow pointer-events-none fixed inset-0 z-[35] overflow-hidden', className)}
             style={{ contain: 'strict' }}
         >
-            <style dangerouslySetInnerHTML={{ __html: CRYSTAL_CSS + flakes.map(f => f.keyframes).join('') }} />
-            {flakes.map(f => <span key={f.style.animationName} className={f.className} style={f.style} />)}
+            <style dangerouslySetInnerHTML={{ __html: CRYSTAL_CSS + PATH_CSS + LAYOUT_CSS }} />
+            {FLAKES.map((f, i) => <span key={i} className={f.className} style={f.style} />)}
         </div>
     )
 }
