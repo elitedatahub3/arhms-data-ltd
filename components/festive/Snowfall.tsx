@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { HAT_CSS } from './SantaHat'
 
 /** One arm of each crystal design, pointing up, with each stroke's width. */
 const ARMS: Array<Array<[d: string, width: number]>> = [
@@ -102,7 +103,9 @@ const FLAKES = Array.from({ length: DESKTOP_FLAKES }, (_, i) => {
  * together, and no filters. Three nested animations around an inline SVG took a slow
  * phone from 59 to 23 frames a second.
  *
- * Hidden for users who ask for reduced motion.
+ * Hidden for users who ask for reduced motion. Also carries the Santa hat's
+ * picture (HAT_CSS), which stays available then: hiding the box does not turn off
+ * its <style>.
  */
 export function Snowfall({ className }: { className?: string }) {
     return (
@@ -111,7 +114,7 @@ export function Snowfall({ className }: { className?: string }) {
             className={cn('xmas-snow pointer-events-none fixed inset-0 z-[35] overflow-hidden', className)}
             style={{ contain: 'strict' }}
         >
-            <style dangerouslySetInnerHTML={{ __html: CRYSTAL_CSS + PATH_CSS + LAYOUT_CSS }} />
+            <style dangerouslySetInnerHTML={{ __html: CRYSTAL_CSS + PATH_CSS + LAYOUT_CSS + HAT_CSS }} />
             {FLAKES.map((f, i) => <span key={i} className={f.className} style={f.style} />)}
         </div>
     )

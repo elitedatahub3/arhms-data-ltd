@@ -1,45 +1,45 @@
-import hat from './santa-hat.webp'
 import { cn } from '@/lib/utils'
+import { HAT_DATA_URI } from './hat-data'
 
 /**
  * How the hat is worn on a logo: the brim along the logo's top-right edge, the
- * pompom hanging outside it. In percentages of the logo's box, so the same fit
- * works on the 36px nav logo and the 88px hero logo alike. Use it on a hat
- * placed inside a `relative` box the size of the logo.
+ * pompom hanging outside it. In percentages of the logo's box (logos are square),
+ * so the same fit works on the 36px nav logo and the 88px hero logo alike. Use it
+ * on a hat placed inside a `relative` box the size of the logo.
  */
 export const HAT_ON_LOGO: React.CSSProperties = {
     position: 'absolute',
     width: '98%',
-    maxWidth: 'none',
+    height: '98%',
     top: '-25%',
     right: '-37%',
     transform: 'rotate(8deg)',
 }
 
 /**
+ * The hat's picture, once per page: every hat on the page shares it. Rendered by
+ * Snowfall, which is on every page that has the Christmas theme.
+ */
+export const HAT_CSS = `.xmas-hat{display:block;background:url("${HAT_DATA_URI}") center/contain no-repeat}`
+
+/**
  * A plush Santa hat to perch on a logo or avatar. It never takes clicks.
  *
- * A 13 KB picture of our own drawing, scripts/santa-hat.svg. The drawing's fur
- * and velvet are SVG noise, lighting and blur filters, which phones had to
- * recompute on the page; the picture costs nothing to draw. To change the hat,
- * edit the SVG and export it again as a 280px transparent WebP.
+ * The picture is built into the page (HAT_CSS) rather than fetched as a file. As a
+ * separate file it did not show on the user's iPhone even though it loaded
+ * everywhere we could test, and built in it also appears with the page, like the
+ * logo (components/InstantLogo.tsx). Needs HAT_CSS on the page, which Snowfall
+ * provides; a page with hats but no snow would have to render it itself.
  *
- * A plain <img>, not next/image: the static import is already content-hashed and
- * cached for a year, and next/image would add billed optimisations.
+ * The drawing is scripts/santa-hat.svg; its fur and velvet are SVG filters that
+ * phones struggled to draw live, so it ships as a picture of that drawing.
  */
 export function SantaHat({ className, style }: { className?: string; style?: React.CSSProperties }) {
     return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-            src={hat.src}
-            alt=""
+        <span
             aria-hidden="true"
-            width={280}
-            height={280}
-            decoding="async"
-            draggable={false}
             style={style}
-            className={cn('pointer-events-none select-none h-auto', className)}
+            className={cn('xmas-hat pointer-events-none select-none', className)}
         />
     )
 }
