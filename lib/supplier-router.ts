@@ -12,6 +12,8 @@
  *   <flag>[network] === true   → that supplier is the PRIMARY for the network
  *                                (exactly one; two is a conflict and nothing ships)
  *   fallback[network] = id     → the supplier to try when the primary REFUSES
+ *   fallback2[network] = id    → MTN only: tried when the fallback refuses too.
+ *                                An unknown outcome anywhere ends the chain there.
  *
  * Fallback rules — chosen so a fallback can never deliver a bundle twice:
  *   • Only a definite refusal moves on (see lib/supplier-failure.ts). A timeout or a
@@ -122,13 +124,17 @@ export async function loadFulfillmentConfig(db: any): Promise<FulfillmentConfig>
     }
 }
 
+/** Networks that may have a second fallback (fulfillment_settings.fallback2). */
+export const SECOND_FALLBACK_NETWORKS: ReadonlyArray<string> = ['MTN']
+
 export type Route =
-    | { kind: 'ok'; primary: SupplierDef; fallback: SupplierDef | null }
+    /** `fallbacks` in the order they are tried; never holds the primary or a repeat. */
+    | { kind: 'ok'; primary: SupplierDef; fallbacks: SupplierDef[] }
     | { kind: 'none' }
     | { kind: 'conflict'; ids: SupplierId[] }
 
 /**
- * Primary + fallback for a network. No primary means auto-fulfilment is paused for
+ * Primary + fallbacks for a network. No primary means auto-fulfilment is paused for
  * the network — a fallback on its own is never used, so disconnecting the primary
  * stays the way an admin halts a network.
  */
@@ -138,9 +144,17 @@ export function resolveRoute(settings: Record<string, any>, network: string): Ro
     if (primaries.length === 0) return { kind: 'none' }
 
     const primary = primaries[0]
-    const fallbackId = settings?.fallback?.[network]
-    const fallback = fallbackId && fallbackId !== primary.id ? getSupplier(fallbackId) ?? null : null
-    return { kind: 'ok', primary, fallback }
+    const ids: unknown[] = [settings?.fallback?.[network]]
+    // The second is read only when a first is set: the admin page moves it up when the
+    // first is cleared, and a leftover second must never silently act as the first.
+    if (SECOND_FALLBACK_NETWORKS.includes(network) && ids[0]) ids.push(settings?.fallback2?.[network])
+
+    const fallbacks: SupplierDef[] = []
+    for (const id of ids) {
+        const s = typeof id === 'string' ? getSupplier(id) : undefined
+        if (s && s.id !== primary.id && !fallbacks.some(f => f.id === s.id)) fallbacks.push(s)
+    }
+    return { kind: 'ok', primary, fallbacks }
 }
 
 // ─── Attempts ──────────────────────────────────────────────────────────────────
@@ -300,13 +314,14 @@ export async function fulfillWithFallback(p: FulfillParams): Promise<FulfillOutc
     const lastUnknown = [...prior].reverse().find(a => a.outcome === 'unknown')
     const stuckTo = lastUnknown ? getSupplier(lastUnknown.supplier) : undefined
 
+    const configured = [route.primary, ...route.fallbacks]
     let chain: SupplierDef[]
-    if (stuckTo && (stuckTo.id === route.primary.id || stuckTo.id === route.fallback?.id)) {
+    if (stuckTo && configured.some(s => s.id === stuckTo.id)) {
         chain = [stuckTo]
     } else {
         // The admin moved this network off that supplier entirely. Same as switching
         // suppliers always did: the order follows the new configuration.
-        chain = route.fallback ? [route.primary, route.fallback] : [route.primary]
+        chain = configured
     }
 
     const added: SupplierAttempt[] = []
@@ -338,7 +353,7 @@ export async function fulfillWithFallback(p: FulfillParams): Promise<FulfillOutc
                 console.warn(`[SupplierRouter] ${supplier.name} refused ${p.network} order ${p.orderId}; out of time for the fallback — left for the next run`)
                 break
             }
-            console.warn(`[SupplierRouter] ${supplier.name} refused ${p.network} order ${p.orderId} (${result.error}) — trying fallback`)
+            console.warn(`[SupplierRouter] ${supplier.name} refused ${p.network} order ${p.orderId} (${result.error}) — trying next fallback`)
         }
     }
 

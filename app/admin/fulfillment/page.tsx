@@ -81,6 +81,8 @@ interface FulfillmentSettings {
     kuntanii_delivery_mode: 'normal' | 'instant'
     /** network → supplier tried when the primary definitely refuses (lib/supplier-router). */
     fallback: Record<string, SupplierId | null>
+    /** network → supplier tried when the fallback refuses too. MTN only (SECOND_FALLBACK_NETWORKS in lib/supplier-router). */
+    fallback2: Record<string, SupplierId | null>
     /** BundlePortal's MTN route (lib/bundleportal-service MTN_ROUTES). Sizes it doesn't sell retry on plain mtn. */
     bundleportal_mtn_route: BpMtnRoute
 }
@@ -112,6 +114,28 @@ const SUPPLIER_KEYS = {
 } as const
 
 type SupplierId = keyof typeof SUPPLIER_KEYS
+
+// Mirrors SECOND_FALLBACK_NETWORKS in lib/supplier-router (not imported: that module
+// lazy-loads every supplier SDK and has no business in a client bundle).
+const SECOND_FALLBACK_NETWORKS = ['MTN']
+
+/** [first, second] fallback for a network; second is always null off MTN. */
+function fallbackChain(s: FulfillmentSettings, network: string): [SupplierId | null, SupplierId | null] {
+    return [s.fallback[network] ?? null, SECOND_FALLBACK_NETWORKS.includes(network) ? s.fallback2[network] ?? null : null]
+}
+
+/**
+ * The fallback + fallback2 maps with a network's chain set to [first, second],
+ * normalised: an empty first takes the second's place, and a repeat is dropped.
+ */
+function withFallbackChain(s: FulfillmentSettings, network: string, first: SupplierId | null, second: SupplierId | null) {
+    if (!first) { first = second; second = null }
+    if (second === first) second = null
+    return {
+        fallback: { ...s.fallback, [network]: first },
+        fallback2: SECOND_FALLBACK_NETWORKS.includes(network) ? { ...s.fallback2, [network]: second } : s.fallback2,
+    }
+}
 const PAGE_SIZE = 10
 // Per-request page size, and the safety ceiling on how many orders one filter
 // will pull into the browser before we stop and say so on screen.
@@ -185,6 +209,7 @@ export default function FulfillmentPage() {
         kuntanii_networks: NETWORKS.reduce((acc, n) => ({ ...acc, [n]: false }), {}),
         kuntanii_delivery_mode: 'normal',
         fallback: {},
+        fallback2: {},
         bundleportal_mtn_route: 'mtn'
     })
     const [isSavingSettings, setIsSavingSettings] = useState(false)
@@ -407,6 +432,10 @@ export default function FulfillmentPage() {
                     ...acc,
                     [n]: isSupplierId(dbFulfillmentSettings.fallback?.[n]) ? dbFulfillmentSettings.fallback[n] : null
                 }), {} as Record<string, SupplierId | null>),
+                fallback2: SECOND_FALLBACK_NETWORKS.reduce((acc, n) => ({
+                    ...acc,
+                    [n]: isSupplierId(dbFulfillmentSettings.fallback2?.[n]) ? dbFulfillmentSettings.fallback2[n] : null
+                }), {} as Record<string, SupplierId | null>),
                 bundleportal_mtn_route: BP_MTN_ROUTES.some(r => r.id === dbFulfillmentSettings.bundleportal_mtn_route)
                     ? dbFulfillmentSettings.bundleportal_mtn_route
                     : 'mtn'
@@ -479,7 +508,7 @@ export default function FulfillmentPage() {
         try {
             const updates = [
                 { key: 'auto_fulfillment_enabled', value: String(newSettings.is_global_enabled) },
-                { key: 'fulfillment_settings', value: JSON.stringify({ networks: newSettings.networks, codecraft_networks: newSettings.codecraft_networks, kingflexy_networks: newSettings.kingflexy_networks, eazydata_networks: newSettings.eazydata_networks, agentportal_networks: newSettings.agentportal_networks, netpulse_networks: newSettings.netpulse_networks, hendylinks_networks: newSettings.hendylinks_networks, bundleportal_networks: newSettings.bundleportal_networks, kuntanii_networks: newSettings.kuntanii_networks, kuntanii_delivery_mode: newSettings.kuntanii_delivery_mode, fallback: newSettings.fallback, bundleportal_mtn_route: newSettings.bundleportal_mtn_route }) }
+                { key: 'fulfillment_settings', value: JSON.stringify({ networks: newSettings.networks, codecraft_networks: newSettings.codecraft_networks, kingflexy_networks: newSettings.kingflexy_networks, eazydata_networks: newSettings.eazydata_networks, agentportal_networks: newSettings.agentportal_networks, netpulse_networks: newSettings.netpulse_networks, hendylinks_networks: newSettings.hendylinks_networks, bundleportal_networks: newSettings.bundleportal_networks, kuntanii_networks: newSettings.kuntanii_networks, kuntanii_delivery_mode: newSettings.kuntanii_delivery_mode, fallback: newSettings.fallback, fallback2: newSettings.fallback2, bundleportal_mtn_route: newSettings.bundleportal_mtn_route }) }
             ]
 
             const { error } = await (supabase
@@ -510,16 +539,23 @@ export default function FulfillmentPage() {
                 if (key === targetKey) continue
                 newSettings[key] = { ...settings[key], [network]: false }
             }
-            // A supplier can't be its own fallback: promoting the fallback clears it.
-            if (settings.fallback[network] === provider) {
-                newSettings.fallback = { ...settings.fallback, [network]: null }
-            }
+            // A supplier can't be its own fallback: promoting a fallback clears that
+            // slot (the second moves up if it was the first that was promoted).
+            const [first, second] = fallbackChain(settings, network).map(id => id === provider ? null : id)
+            Object.assign(newSettings, withFallbackChain(settings, network, first, second))
         }
         saveSettings(newSettings)
     }
 
     const setFallback = (network: string, provider: SupplierId | null) => {
-        saveSettings({ ...settings, fallback: { ...settings.fallback, [network]: provider } })
+        // Clearing the first moves the second up; a first equal to the second clears the second.
+        const [, second] = fallbackChain(settings, network)
+        saveSettings({ ...settings, ...withFallbackChain(settings, network, provider, second) })
+    }
+
+    const setFallback2 = (network: string, provider: SupplierId | null) => {
+        const [first] = fallbackChain(settings, network)
+        saveSettings({ ...settings, ...withFallbackChain(settings, network, first, provider) })
     }
 
     /** The supplier connected for a network, if exactly one is. */
@@ -1488,13 +1524,18 @@ export default function FulfillmentPage() {
                     <p className="text-xs text-muted-foreground">
                         If the connected supplier can&apos;t take an order (no balance, out of stock, bad key, rejected number),
                         it goes straight to the fallback. A timeout or server error does not switch, since the first
-                        supplier may already be delivering it.
+                        supplier may already be delivering it. MTN can have a second fallback, tried only when the first
+                        refuses too.
                     </p>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {NETWORKS.map(net => {
                         const primary = primaryFor(net)
-                        const fallback = settings.fallback[net] ?? null
+                        const [fallback, fallback2] = fallbackChain(settings, net)
+                        const hasSecond = SECOND_FALLBACK_NETWORKS.includes(net)
+                        const chainNames = [primary, fallback, fallback2]
+                            .filter((id): id is SupplierId => !!id)
+                            .map(id => SUPPLIER_NAMES[id])
                         return (
                             <div key={`fallback-${net}`} className="rounded-lg border p-3 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
@@ -1520,11 +1561,30 @@ export default function FulfillmentPage() {
                                             ))}
                                     </SelectContent>
                                 </Select>
+                                {hasSecond && (
+                                    <Select
+                                        value={fallback2 ?? 'none'}
+                                        onValueChange={(v) => setFallback2(net, v === 'none' ? null : v as SupplierId)}
+                                        disabled={isSavingSettings || !primary || !fallback}
+                                    >
+                                        <SelectTrigger className="h-8 text-xs" title="Tried only when the first fallback refuses too">
+                                            <SelectValue placeholder="Then try: none" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">Then try: none</SelectItem>
+                                            {(Object.keys(SUPPLIER_KEYS) as SupplierId[])
+                                                .filter(id => id !== primary && id !== fallback && supplierSellsNetwork(id, net))
+                                                .map(id => (
+                                                    <SelectItem key={id} value={id}>Then try: {SUPPLIER_NAMES[id]}</SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
                                 <p className="text-[10px] text-muted-foreground">
                                     {!primary
                                         ? 'Connect a supplier below first — with none connected, this network is paused.'
                                         : fallback
-                                            ? `${SUPPLIER_NAMES[primary]} → ${SUPPLIER_NAMES[fallback]}`
+                                            ? chainNames.join(' → ')
                                             : 'Refused orders stay pending'}
                                 </p>
                             </div>

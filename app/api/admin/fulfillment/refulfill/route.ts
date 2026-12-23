@@ -150,7 +150,7 @@ export async function POST(request: Request) {
             }
 
             // --- WE HAVE THE LOCK. NOW FULFILL ---
-            console.log(`[ManualRefulfill] Locked order ${order.id}. Primary: ${route.primary.id}${route.fallback ? `, fallback: ${route.fallback.id}` : ''}.`)
+            console.log(`[ManualRefulfill] Locked order ${order.id}. Primary: ${route.primary.id}${route.fallbacks.length ? `, fallbacks: ${route.fallbacks.map(f => f.id).join(" → ")}` : ''}.`)
 
             const outcome = await fulfillWithFallback({
                 db: supabaseAdmin,
