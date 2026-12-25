@@ -83,15 +83,16 @@ interface FulfillmentSettings {
     fallback: Record<string, SupplierId | null>
     /** network → supplier tried when the fallback refuses too. MTN only (SECOND_FALLBACK_NETWORKS in lib/supplier-router). */
     fallback2: Record<string, SupplierId | null>
-    /** BundlePortal's MTN route (lib/bundleportal-service MTN_ROUTES). Sizes it doesn't sell retry on plain mtn. */
+    /** BundlePortal's MTN route setting (lib/bundleportal-service MTN_ROUTE_SETTINGS). 'auto' = MTN 3 → MTN 2 → MTN per number. */
     bundleportal_mtn_route: BpMtnRoute
 }
 
 const NETWORKS = ['MTN', 'Telecel', 'AT-iShare', 'AT-BigTime']
 
-// Mirrors MTN_ROUTES in lib/bundleportal-service, kept local so this client page
+// Mirrors MTN_ROUTE_SETTINGS in lib/bundleportal-service, kept local so this client page
 // doesn't bundle the supplier service.
 const BP_MTN_ROUTES = [
+    { id: 'auto', label: 'Auto' },
     { id: 'mtn', label: 'MTN' },
     { id: 'mtn_2', label: 'MTN 2' },
     { id: 'mtn_3', label: 'MTN 3' },
@@ -210,7 +211,7 @@ export default function FulfillmentPage() {
         kuntanii_delivery_mode: 'normal',
         fallback: {},
         fallback2: {},
-        bundleportal_mtn_route: 'mtn'
+        bundleportal_mtn_route: 'auto'
     })
     const [isSavingSettings, setIsSavingSettings] = useState(false)
 
@@ -438,7 +439,7 @@ export default function FulfillmentPage() {
                 }), {} as Record<string, SupplierId | null>),
                 bundleportal_mtn_route: BP_MTN_ROUTES.some(r => r.id === dbFulfillmentSettings.bundleportal_mtn_route)
                     ? dbFulfillmentSettings.bundleportal_mtn_route
-                    : 'mtn'
+                    : 'auto'
             })
 
             // Load cron settings
@@ -1917,7 +1918,9 @@ export default function FulfillmentPage() {
                                                 ))}
                                             </div>
                                             <p className="text-[10px] text-muted-foreground mt-1">
-                                                Orders use this BundlePortal route; sizes it doesn&apos;t sell retry on MTN.
+                                                {settings.bundleportal_mtn_route === 'auto'
+                                                    ? 'Checks MTN 3, then MTN 2, then MTN, and places each order on the first route the number is approved on.'
+                                                    : <>Orders use this BundlePortal route; sizes it doesn&apos;t sell retry on MTN.</>}
                                             </p>
                                         </div>
                                     )}

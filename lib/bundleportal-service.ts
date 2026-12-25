@@ -27,9 +27,11 @@ import { normaliseSupplierStatus } from '@/lib/order-status-display'
 //   • Only one order may be in flight per recipient. A second one is refused with
 //     409 pending_order — that is a "retry later", not a failure.
 //   • MTN has three routes (mtn / mtn_2 / mtn_3) with separate catalogues. The
-//     admin picks one in Admin → Fulfillment (fulfillment_settings.bundleportal_mtn_route,
-//     default `mtn`); a size the chosen route doesn't sell is retried on plain `mtn`.
-//     verify_number always asks plain `mtn`.
+//     admin picks one in Admin → Fulfillment (fulfillment_settings.bundleportal_mtn_route).
+//     `auto` (the default) asks verify_number on mtn_3, then mtn_2, then mtn and places
+//     the order on the first route that approves the number (plain `mtn` if none does).
+//     A forced route places there; a size it doesn't sell is retried on plain `mtn`.
+//     verifyMtnNumbers (Server 2 + the purchase gate) accepts a number approved on ANY route.
 
 const BUNDLEPORTAL_API_KEY = process.env.BUNDLEPORTAL_API_KEY || ''
 const BUNDLEPORTAL_API_URL = process.env.BUNDLEPORTAL_API_URL || 'https://api.bundleportal.com/v2'
@@ -92,9 +94,21 @@ function resolveNetwork(network: string): string | null {
 export const MTN_ROUTES = ['mtn', 'mtn_2', 'mtn_3'] as const
 export type MtnRoute = typeof MTN_ROUTES[number]
 
-/** The saved route setting, or plain `mtn` when it is missing or unrecognised. */
-export function parseMtnRoute(value: unknown): MtnRoute {
-    return (MTN_ROUTES as readonly string[]).includes(value as string) ? value as MtnRoute : 'mtn'
+/** The admin setting: a forced route, or `auto` (try mtn_3 → mtn_2 → mtn per number). */
+export const MTN_ROUTE_SETTINGS = ['auto', ...MTN_ROUTES] as const
+export type MtnRouteSetting = typeof MTN_ROUTE_SETTINGS[number]
+
+/** Order Auto tries the routes in — the first one that approves the number wins. */
+export const AUTO_ROUTE_ORDER: readonly MtnRoute[] = ['mtn_3', 'mtn_2', 'mtn']
+
+const ROUTE_LABEL: Record<MtnRoute, string> = { mtn: 'MTN', mtn_2: 'MTN 2', mtn_3: 'MTN 3' }
+export function mtnRouteLabel(route: MtnRoute): string {
+    return ROUTE_LABEL[route]
+}
+
+/** The saved route setting, or `auto` when it is missing or unrecognised. */
+export function parseMtnRoute(value: unknown): MtnRouteSetting {
+    return (MTN_ROUTE_SETTINGS as readonly string[]).includes(value as string) ? value as MtnRouteSetting : 'auto'
 }
 
 // ─── Circuit Breaker Helpers ──────────────────────────────────────────────────
@@ -231,8 +245,14 @@ export async function fulfillOrder(
         }
 
         const recipient = normalizePhone(phoneNumber)
+        const setting = resolvedNetwork === 'mtn' ? parseMtnRoute(opts.mtnRoute) : null
+
+        if (setting === 'auto') {
+            return await placeAuto({ recipient, package_size: gigVolume, order_id: orderRef }, orderId, opts)
+        }
+
         // MTN goes out on the route chosen in Admin → Fulfillment (mtn / mtn_2 / mtn_3).
-        const route = resolvedNetwork === 'mtn' ? parseMtnRoute(opts.mtnRoute) : resolvedNetwork
+        const route = setting ?? resolvedNetwork
         const first = await placeOnce({ network: route, recipient, package_size: gigVolume, order_id: orderRef }, orderId, opts)
 
         // Each MTN route has its own catalogue. A size the chosen route doesn't sell
@@ -253,6 +273,62 @@ export async function fulfillOrder(
         console.error(`[BundlePortal] Exception during fulfillOrder for ${orderId}:`, error.message)
         return { success: false, error: error.message || 'Unexpected exception', failureKind: 'unknown' }
     }
+}
+
+// Auto's per-route check must not eat the caller's function time: each check gets
+// a short timeout, and once the whole check budget is spent the order goes on plain mtn.
+const AUTO_VERIFY_TIMEOUT_MS = 4_000
+const AUTO_VERIFY_BUDGET_MS = 9_000
+
+/**
+ * Auto route for MTN: walk mtn_3 → mtn_2 → mtn, ask verify_number on each, and place
+ * the order on the first route that approves the number. If that route doesn't sell
+ * the size (notOnRoute), carry on to the next approved route. If no route approves
+ * it, or the checks fail, the order goes on plain `mtn` — what happened before Auto
+ * existed, so a refusal still leaves it pending for the fallback supplier.
+ * Every attempt sends the same order_id, which BundlePortal treats as idempotent.
+ */
+async function placeAuto(
+    body: { recipient: string; package_size: number; order_id: string },
+    orderId: string,
+    opts: { isRetry?: boolean }
+): Promise<FulfillmentResponse> {
+    const trail: string[] = []
+    let lastRefusal: (FulfillmentResponse & { notOnRoute?: boolean }) | null = null
+    const deadline = Date.now() + AUTO_VERIFY_BUDGET_MS
+
+    for (const route of AUTO_ROUTE_ORDER) {
+        const remaining = deadline - Date.now()
+        if (remaining < 1_000) {
+            trail.push(`${route} not checked (time)`)
+            break
+        }
+        const check = await verifyOnRoute(body.recipient, route, Math.min(AUTO_VERIFY_TIMEOUT_MS, remaining))
+        if (check.state !== 'allowed') {
+            trail.push(`${route} ${check.state === 'failed' ? `check failed (${check.error})` : 'no'}`)
+            continue
+        }
+        trail.push(`${route} yes`)
+        console.log(`[BundlePortal] Order ${orderId} auto-route: ${trail.join(', ')} → ${route}`)
+        const result = await placeOnce({ network: route, ...body }, orderId, opts)
+        if (!result.notOnRoute) return result
+        trail.push(`${route} doesn't sell ${body.package_size}GB`)
+        console.warn(`[BundlePortal] Order ${orderId}: ${route} refused (${result.error}) — trying the next route`)
+        lastRefusal = result
+        if (route === 'mtn') break
+    }
+
+    if (lastRefusal && trail.includes('mtn yes')) {
+        // Plain mtn approved the number and was already tried: nothing left.
+        console.warn(`[BundlePortal] Order ${orderId} auto-route: ${trail.join(', ')} — no route sells it`)
+        delete lastRefusal.notOnRoute
+        return lastRefusal
+    }
+
+    console.log(`[BundlePortal] Order ${orderId} auto-route: ${trail.join(', ')} → mtn (no route approved it)`)
+    const fallback = await placeOnce({ network: 'mtn', ...body }, orderId, opts)
+    delete fallback.notOnRoute
+    return fallback
 }
 
 /**
@@ -751,42 +827,75 @@ export async function verifyMtnNumbers(msisdns: string[], concurrency = 5, optio
     allowed: Set<string>
     inFlight: Set<string>
     failed: Set<string>
+    /** For each allowed number, the first route (mtn_3 → mtn_2 → mtn) that approved it. */
+    routes: Map<string, MtnRoute>
     error?: string
 }> {
     const allowed = new Set<string>()
     const inFlight = new Set<string>()
     const failed = new Set<string>()
-    if (!BUNDLEPORTAL_API_KEY) return { success: false, allowed, inFlight, failed, error: 'API key not configured' }
+    const routes = new Map<string, MtnRoute>()
+    if (!BUNDLEPORTAL_API_KEY) return { success: false, allowed, inFlight, failed, routes, error: 'API key not configured' }
 
+    // Every number is asked on all three routes at once, so the slowest route sets
+    // the wait — the same as one call per number before. `concurrency` counts numbers.
+    const routeFailures: Record<MtnRoute, number> = { mtn: 0, mtn_2: 0, mtn_3: 0 }
     let lastError: string | undefined
     let next = 0
     const worker = async () => {
         while (next < msisdns.length) {
             const number = msisdns[next++]
-            try {
-                const { ok, data, status } = await callApi('verify_number', { network: 'mtn', recipient: normalizePhone(number) }, options?.timeoutMs ?? 10_000)
-                if (ok && data?.success === true && data?.data) {
-                    if (data.data.allowed === true) {
-                        allowed.add(number)
-                        if (data.data.can_order === false) inFlight.add(number)
-                    }
-                } else {
-                    failed.add(number)
-                    lastError = data?.message || data?.error || `HTTP ${status}`
+            const checks = await Promise.all(
+                AUTO_ROUTE_ORDER.map(route => verifyOnRoute(number, route, options?.timeoutMs ?? 10_000))
+            )
+            checks.forEach((c, i) => {
+                if (c.state === 'failed') {
+                    routeFailures[AUTO_ROUTE_ORDER[i]]++
+                    lastError = c.error
                 }
-            } catch (error: any) {
+            })
+            const hit = checks.findIndex(c => c.state === 'allowed')
+            if (hit >= 0) {
+                allowed.add(number)
+                routes.set(number, AUTO_ROUTE_ORDER[hit])
+                if (checks[hit].canOrder === false) inFlight.add(number)
+            } else if (checks[AUTO_ROUTE_ORDER.indexOf('mtn')].state === 'failed') {
+                // Only plain mtn's failure makes the answer unknown. mtn_2/mtn_3 can
+                // only add passes, so a failed lookup there leaves it as "not approved",
+                // exactly what this said before those routes were asked.
                 failed.add(number)
-                lastError = error?.message || 'Connection error'
             }
         }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, msisdns.length) }, worker))
 
+    if (routeFailures.mtn_2 + routeFailures.mtn_3 > 0) {
+        console.warn(`[BundlePortal Verify] Route lookups failed — mtn: ${routeFailures.mtn}, mtn_2: ${routeFailures.mtn_2}, mtn_3: ${routeFailures.mtn_3} of ${msisdns.length}. Last error: ${lastError}`)
+    }
     if (failed.size === msisdns.length && msisdns.length > 0) {
         console.error('[BundlePortal Verify] Every lookup failed:', lastError)
-        return { success: false, allowed, inFlight, failed, error: lastError }
+        return { success: false, allowed, inFlight, failed, routes, error: lastError }
     }
-    return { success: true, allowed, inFlight, failed }
+    return { success: true, allowed, inFlight, failed, routes }
+}
+
+/** One verify_number call on one MTN route. */
+async function verifyOnRoute(number: string, route: MtnRoute, timeoutMs: number): Promise<{
+    state: 'allowed' | 'not_allowed' | 'failed'
+    canOrder?: boolean
+    error?: string
+}> {
+    try {
+        const { ok, data, status } = await callApi('verify_number', { network: route, recipient: normalizePhone(number) }, timeoutMs)
+        if (ok && data?.success === true && data?.data) {
+            return data.data.allowed === true
+                ? { state: 'allowed', canOrder: data.data.can_order !== false }
+                : { state: 'not_allowed' }
+        }
+        return { state: 'failed', error: `${route}: ${data?.message || data?.error || `HTTP ${status}`}` }
+    } catch (error: any) {
+        return { state: 'failed', error: `${route}: ${error?.message || 'Connection error'}` }
+    }
 }
 
 // ─── Balance Fetch ─────────────────────────────────────────────────────────────
