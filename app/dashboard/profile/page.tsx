@@ -72,7 +72,11 @@ export default function ProfilePage() {
 
     // Delete account
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-    const [deletePassword, setDeletePassword] = useState('')
+    // The delete API confirms with a one-time code sent to the account email
+    // (/api/users/delete-account/request-otp), not the password.
+    const [deleteCode, setDeleteCode] = useState('')
+    const [deleteCodeSent, setDeleteCodeSent] = useState(false)
+    const [isSendingDeleteCode, setIsSendingDeleteCode] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
 
     useEffect(() => {
@@ -202,9 +206,33 @@ export default function ProfilePage() {
         }
     }
 
+    const handleSendDeleteCode = async () => {
+        setIsSendingDeleteCode(true)
+        try {
+            const response = await fetch('/api/users/delete-account/request-otp', { method: 'POST' })
+            const result = await response.json().catch(() => ({}))
+            if (!response.ok) {
+                throw new Error(result.error || 'Could not send the confirmation code')
+            }
+            setDeleteCodeSent(true)
+            toast.success('We sent a confirmation code to your email')
+        } catch (error: any) {
+            toast.error(error.message || 'Could not send the confirmation code')
+        } finally {
+            setIsSendingDeleteCode(false)
+        }
+    }
+
+    const closeDeleteDialog = () => {
+        setIsDeleteDialogOpen(false)
+        setDeleteCode('')
+        setDeleteCodeSent(false)
+    }
+
     const handleDeleteAccount = async () => {
-        if (!deletePassword) {
-            toast.error('Please enter your password to confirm')
+        const token = deleteCode.trim()
+        if (!token) {
+            toast.error('Enter the code we sent to your email')
             return
         }
 
@@ -213,7 +241,7 @@ export default function ProfilePage() {
             const response = await fetch('/api/users/delete-account', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: deletePassword })
+                body: JSON.stringify({ token })
             })
 
             const result = await response.json()
@@ -571,17 +599,44 @@ export default function ProfilePage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="deletePassword">Enter your password to confirm</Label>
-                            <Input
-                                id="deletePassword"
-                                type="password"
-                                value={deletePassword}
-                                onChange={(e) => setDeletePassword(e.target.value)}
-                                placeholder="Your password"
-                                disabled={isDeleting}
-                            />
-                        </div>
+                        {!deleteCodeSent ? (
+                            <div className="space-y-2">
+                                <p className="text-sm text-muted-foreground">
+                                    To confirm it is you, we will email a code to <span className="font-semibold text-foreground">{dbUser?.email || 'your email'}</span>.
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full"
+                                    onClick={handleSendDeleteCode}
+                                    disabled={isSendingDeleteCode}
+                                >
+                                    {isSendingDeleteCode ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                                    Send confirmation code
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                <Label htmlFor="deleteCode">Enter the code from your email</Label>
+                                <Input
+                                    id="deleteCode"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    value={deleteCode}
+                                    onChange={(e) => setDeleteCode(e.target.value)}
+                                    placeholder="Confirmation code"
+                                    disabled={isDeleting}
+                                />
+                                <button
+                                    type="button"
+                                    className="text-xs font-medium text-blue-600 disabled:opacity-50"
+                                    onClick={handleSendDeleteCode}
+                                    disabled={isSendingDeleteCode || isDeleting}
+                                >
+                                    Send a new code
+                                </button>
+                            </div>
+                        )}
                         <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-lg p-3">
                             <p className="text-sm text-red-800 dark:text-red-200 font-medium">
                                 <AlertCircle className="w-4 h-4 inline mr-2" />
@@ -592,10 +647,7 @@ export default function ProfilePage() {
                     <DialogFooter>
                         <Button
                             variant="outline"
-                            onClick={() => {
-                                setIsDeleteDialogOpen(false)
-                                setDeletePassword('')
-                            }}
+                            onClick={closeDeleteDialog}
                             disabled={isDeleting}
                         >
                             Cancel
@@ -603,7 +655,7 @@ export default function ProfilePage() {
                         <Button
                             variant="destructive"
                             onClick={handleDeleteAccount}
-                            disabled={isDeleting || !deletePassword}
+                            disabled={isDeleting || !deleteCodeSent || !deleteCode.trim()}
                         >
                             {isDeleting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                             Delete My Account

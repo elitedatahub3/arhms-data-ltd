@@ -714,6 +714,13 @@ export async function middleware(request: NextRequest) {
         }
     }
 
+    // === ANDROID APP START ===
+    // /app-start is where the installed app opens. A signed-in user goes straight
+    // to the dashboard; everyone else sees the first-run / welcome screens.
+    if (pathname === '/app-start' && authUser) {
+        return addNoCacheHeaders(NextResponse.redirect(new URL('/dashboard', request.url)))
+    }
+
     // === AUTH PAGE GUARDS ===
     if (pathname.startsWith('/auth')) {
         // These routes must always be allowed through regardless of session state:
@@ -756,6 +763,6 @@ export const config = {
         // server-to-server routes that authenticate themselves (cron, Hubtel, USSD and
         // the Paystack webhook), two public CDN-cached reads, and the PWA's root files.
         // Anything added here loses the session, admin and rate-limit checks above.
-        '/((?!_next/static|_next/image|favicon.ico|api/v1|api/v2|api/cron/|api/hubtel/|api/ussd/|api/webhooks/paystack$|api/delivery-status$|api/public/config$|manifest\\.json$|offline\\.html$|[^/]+\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)'
+        '/((?!_next/static|_next/image|favicon.ico|\\.well-known/|api/v1|api/v2|api/cron/|api/hubtel/|api/ussd/|api/webhooks/paystack$|api/delivery-status$|api/public/config$|manifest\\.json$|offline\\.html$|[^/]+\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)'
     ],
 }
