@@ -143,6 +143,9 @@ export async function validateApiKey(
     console.error(`[API Auth] Key found — status=${keyRow.status}`)
     if (keyRow.status === 'pending') return apiError(403, 'API key pending admin approval')
     if (keyRow.status === 'revoked') return apiError(403, 'API key has been revoked')
+    // Allow-list, not deny-list: any other status (rejected, suspended, a typo,
+    // NULL) must never authenticate.
+    if (keyRow.status !== 'active') return apiError(403, 'API key is not active')
 
     const isValid = await bcrypt.compare(fullKey, keyRow.key_hash)
     if (!isValid) return apiError(401, 'Invalid API key')

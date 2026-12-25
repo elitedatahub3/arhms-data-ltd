@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import { createRouteHandlerClient } from '@/lib/supabase-server'
+import { createServerClient } from '@/lib/supabase'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { phoneSchema } from '@/lib/validation'
@@ -188,7 +189,10 @@ export async function POST(req: NextRequest) {
         const safeAccountNumber = payment_type === 'bank' ? momoNumber : null
 
         // 9a. Deduct from balance atomically
-        const { data: deductResult, error: deductError } = await (supabase as any)
+        // Wallet RPCs are service-role only (migration 20261225000000), so
+        // they run on the server key; the user was authenticated above.
+        const serviceDb = createServerClient() as any
+        const { data: deductResult, error: deductError } = await serviceDb
             .rpc('deduct_shop_wallet_balance', {
                 p_user_id: user.id,
                 p_amount: amountNum
@@ -229,7 +233,7 @@ export async function POST(req: NextRequest) {
 
         if (txError) {
             // Revert deduction on failure
-            await (supabase as any).rpc('credit_shop_wallet_balance', {
+            await serviceDb.rpc('credit_shop_wallet_balance', {
                 p_user_id: user.id,
                 p_amount: amountNum
             })
