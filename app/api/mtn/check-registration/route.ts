@@ -3,6 +3,7 @@ import { createRouteHandlerClient } from '@/lib/supabase-server'
 import { createServerClient } from '@/lib/supabase'
 import { verifyMtnWhitelist } from '@/lib/agentportal-service'
 import { verifyMtnNumbers } from '@/lib/bundleportal-service'
+import { loadMtnRouteSetting, routesToVerify } from '@/lib/bundleportal-mtn-routes'
 import { verifyKuntaniiNumbers } from '@/lib/kuntanii-service'
 import { validateGhanaianPhone } from '@/lib/phone-validation'
 import { recordRegistrationResults } from '@/lib/mtn-registration-gate'
@@ -159,7 +160,9 @@ export async function POST(request: NextRequest) {
         }
 
         if (server === 2) {
-            const { success, allowed, inFlight, failed, error } = await verifyMtnNumbers(Array.from(uniqueMtn))
+            // Auto: a number approved on MTN 3, MTN 2 or MTN counts; a picked route: only that one.
+            const routeSetting = await loadMtnRouteSetting(createServerClient())
+            const { success, allowed, inFlight, failed, error } = await verifyMtnNumbers(Array.from(uniqueMtn), 5, { routes: routesToVerify(routeSetting) })
 
             if (!success) {
                 return NextResponse.json(

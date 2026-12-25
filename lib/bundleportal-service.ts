@@ -31,7 +31,8 @@ import { normaliseSupplierStatus } from '@/lib/order-status-display'
 //     `auto` (the default) asks verify_number on mtn_3, then mtn_2, then mtn and places
 //     the order on the first route that approves the number (plain `mtn` if none does).
 //     A forced route places there; a size it doesn't sell is retried on plain `mtn`.
-//     verifyMtnNumbers (Server 2 + the purchase gate) accepts a number approved on ANY route.
+//     verifyMtnNumbers (Server 2 + the purchase gate) follows the same setting: Auto
+//     accepts a number approved on ANY route, a forced route checks only that route.
 
 const BUNDLEPORTAL_API_KEY = process.env.BUNDLEPORTAL_API_KEY || ''
 const BUNDLEPORTAL_API_URL = process.env.BUNDLEPORTAL_API_URL || 'https://api.bundleportal.com/v2'
@@ -90,26 +91,10 @@ function resolveNetwork(network: string): string | null {
     return null
 }
 
-/** BundlePortal's MTN routes, each with its own catalogue. */
-export const MTN_ROUTES = ['mtn', 'mtn_2', 'mtn_3'] as const
-export type MtnRoute = typeof MTN_ROUTES[number]
-
-/** The admin setting: a forced route, or `auto` (try mtn_3 → mtn_2 → mtn per number). */
-export const MTN_ROUTE_SETTINGS = ['auto', ...MTN_ROUTES] as const
-export type MtnRouteSetting = typeof MTN_ROUTE_SETTINGS[number]
-
-/** Order Auto tries the routes in — the first one that approves the number wins. */
-export const AUTO_ROUTE_ORDER: readonly MtnRoute[] = ['mtn_3', 'mtn_2', 'mtn']
-
-const ROUTE_LABEL: Record<MtnRoute, string> = { mtn: 'MTN', mtn_2: 'MTN 2', mtn_3: 'MTN 3' }
-export function mtnRouteLabel(route: MtnRoute): string {
-    return ROUTE_LABEL[route]
-}
-
-/** The saved route setting, or `auto` when it is missing or unrecognised. */
-export function parseMtnRoute(value: unknown): MtnRouteSetting {
-    return (MTN_ROUTE_SETTINGS as readonly string[]).includes(value as string) ? value as MtnRouteSetting : 'auto'
-}
+// BundlePortal's MTN routes (each with its own catalogue) and the admin's route
+// setting live in lib/bundleportal-mtn-routes.ts, which is pure.
+import { AUTO_ROUTE_ORDER, parseMtnRoute, type MtnRoute } from '@/lib/bundleportal-mtn-routes'
+export { MTN_ROUTES, MTN_ROUTE_SETTINGS, AUTO_ROUTE_ORDER, parseMtnRoute, routesToVerify, type MtnRoute, type MtnRouteSetting } from '@/lib/bundleportal-mtn-routes'
 
 // ─── Circuit Breaker Helpers ──────────────────────────────────────────────────
 function checkCircuit(): boolean {
@@ -810,9 +795,13 @@ export async function fetchBundlePortalAirtimeStatuses(
 // ─── MTN Number Verification ───────────────────────────────────────────────────
 /**
  * Check which MTN numbers BundlePortal will deliver to.
- * POST /v2 { action: "verify_number", network: "mtn", recipient } — free, one
+ * POST /v2 { action: "verify_number", network: <route>, recipient } — free, one
  * number per call, and unlike Agent Portal it does NOT submit an unapproved
  * number for registration. Calls run with bounded concurrency, as their docs ask.
+ *
+ * `options.routes` is which MTN routes count (routesToVerify(setting)): all three
+ * when the admin's route setting is Auto, otherwise just the picked one. Default:
+ * all three. A number approved on any of them is allowed.
  *
  * `allowed` holds approved numbers; `inFlight` those approved but blocked by an
  * unfinished order (can_order false). A number whose lookup failed is in
@@ -822,12 +811,12 @@ export async function fetchBundlePortalAirtimeStatuses(
  * number accepted here is let through even if Agent Portal has not enabled it. The
  * gate passes its own per-call `timeoutMs`, tighter than the checker page's default.
  */
-export async function verifyMtnNumbers(msisdns: string[], concurrency = 5, options?: { timeoutMs?: number }): Promise<{
+export async function verifyMtnNumbers(msisdns: string[], concurrency = 5, options?: { timeoutMs?: number; routes?: readonly MtnRoute[] }): Promise<{
     success: boolean
     allowed: Set<string>
     inFlight: Set<string>
     failed: Set<string>
-    /** For each allowed number, the first route (mtn_3 → mtn_2 → mtn) that approved it. */
+    /** For each allowed number, the first route (in the order asked) that approved it. */
     routes: Map<string, MtnRoute>
     error?: string
 }> {
@@ -837,7 +826,13 @@ export async function verifyMtnNumbers(msisdns: string[], concurrency = 5, optio
     const routes = new Map<string, MtnRoute>()
     if (!BUNDLEPORTAL_API_KEY) return { success: false, allowed, inFlight, failed, routes, error: 'API key not configured' }
 
-    // Every number is asked on all three routes at once, so the slowest route sets
+    const asked = options?.routes && options.routes.length > 0 ? options.routes : AUTO_ROUTE_ORDER
+    // The route whose failed lookup makes a number "could not check". Plain mtn when it
+    // is asked: mtn_2/mtn_3 can only add passes, so a failed lookup there leaves the
+    // number "not approved", exactly what this said before those routes were asked.
+    const baseRoute: MtnRoute = asked.includes('mtn') ? 'mtn' : asked[0]
+
+    // Every number is asked on all its routes at once, so the slowest route sets
     // the wait — the same as one call per number before. `concurrency` counts numbers.
     const routeFailures: Record<MtnRoute, number> = { mtn: 0, mtn_2: 0, mtn_3: 0 }
     let lastError: string | undefined
@@ -846,23 +841,20 @@ export async function verifyMtnNumbers(msisdns: string[], concurrency = 5, optio
         while (next < msisdns.length) {
             const number = msisdns[next++]
             const checks = await Promise.all(
-                AUTO_ROUTE_ORDER.map(route => verifyOnRoute(number, route, options?.timeoutMs ?? 10_000))
+                asked.map(route => verifyOnRoute(number, route, options?.timeoutMs ?? 10_000))
             )
             checks.forEach((c, i) => {
                 if (c.state === 'failed') {
-                    routeFailures[AUTO_ROUTE_ORDER[i]]++
+                    routeFailures[asked[i]]++
                     lastError = c.error
                 }
             })
             const hit = checks.findIndex(c => c.state === 'allowed')
             if (hit >= 0) {
                 allowed.add(number)
-                routes.set(number, AUTO_ROUTE_ORDER[hit])
+                routes.set(number, asked[hit])
                 if (checks[hit].canOrder === false) inFlight.add(number)
-            } else if (checks[AUTO_ROUTE_ORDER.indexOf('mtn')].state === 'failed') {
-                // Only plain mtn's failure makes the answer unknown. mtn_2/mtn_3 can
-                // only add passes, so a failed lookup there leaves it as "not approved",
-                // exactly what this said before those routes were asked.
+            } else if (checks[asked.indexOf(baseRoute)].state === 'failed') {
                 failed.add(number)
             }
         }

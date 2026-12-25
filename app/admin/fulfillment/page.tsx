@@ -38,6 +38,11 @@ import {
     LEGACY_MTN_GATE_KEY,
     MTN_GATE_KEYS,
     resolveGateEnabled as mtnGateFromMap,
+    MTN_GATE_SERVER_KEYS,
+    DEFAULT_GATE_SERVERS,
+    resolveGateServers,
+    type GateServer as MtnGateServer,
+    type GateServers as MtnGateServers,
     type GateSurface as MtnGateSurface,
 } from '@/lib/mtn-gate-keys'
 
@@ -272,6 +277,8 @@ export default function FulfillmentPage() {
     // The developer API is never gated. Off unless the DB says otherwise.
     const [mtnGate, setMtnGate] = useState<Record<MtnGateSurface, boolean>>({ shop: false, site: false, api: false })
     const [savingMtnGate, setSavingMtnGate] = useState<MtnGateSurface | null>(null)
+    const [mtnGateServers, setMtnGateServers] = useState<MtnGateServers>(DEFAULT_GATE_SERVERS)
+    const [savingMtnServer, setSavingMtnServer] = useState<MtnGateServer | null>(null)
 
     useEffect(() => {
         if (dbUser?.role === 'admin') {
@@ -369,6 +376,9 @@ export default function FulfillmentPage() {
                     MTN_GATE_KEYS.site,
                     MTN_GATE_KEYS.api,
                     LEGACY_MTN_GATE_KEY,
+                    MTN_GATE_SERVER_KEYS.server1,
+                    MTN_GATE_SERVER_KEYS.server2,
+                    MTN_GATE_SERVER_KEYS.server3,
                 ])
 
             const map = (data || []).reduce((acc: any, curr: any) => {
@@ -448,6 +458,7 @@ export default function FulfillmentPage() {
             setCronAutoCompleteEnabled(map.cron_auto_complete_enabled === 'true')
             setCronAutoCompleteDelay(map.cron_auto_complete_delay_minutes || '30')
             setMtnGate({ shop: mtnGateFromMap(map, 'shop'), site: mtnGateFromMap(map, 'site'), api: mtnGateFromMap(map, 'api') })
+            setMtnGateServers(resolveGateServers(map))
         } catch (error) {
             console.error('Failed to fetch settings:', error)
         }
@@ -501,6 +512,29 @@ export default function FulfillmentPage() {
             toast.error('Failed to save setting: ' + error.message)
         } finally {
             setSavingMtnGate(null)
+        }
+    }
+
+    // All three keys are written on every flip, so the stored state always matches the page.
+    const saveMtnGateServer = async (server: MtnGateServer, enabled: boolean) => {
+        const previous = mtnGateServers
+        const next = { ...mtnGateServers, [server]: enabled }
+        setMtnGateServers(next)
+        setSavingMtnServer(server)
+        try {
+            const { error } = await (supabase.from('admin_settings') as any).upsert([
+                { key: MTN_GATE_SERVER_KEYS.server1, value: String(next.server1) },
+                { key: MTN_GATE_SERVER_KEYS.server2, value: String(next.server2) },
+                { key: MTN_GATE_SERVER_KEYS.server3, value: String(next.server3) },
+            ])
+            if (error) throw error
+            const name = server === 'server1' ? 'Server 1' : server === 'server2' ? 'Server 2' : 'Server 3'
+            toast.success(enabled ? `${name} can now approve MTN numbers` : `${name} no longer approves MTN numbers`)
+        } catch (error: any) {
+            setMtnGateServers(previous)
+            toast.error('Failed to save setting: ' + error.message)
+        } finally {
+            setSavingMtnServer(null)
         }
     }
 
@@ -2096,8 +2130,8 @@ export default function FulfillmentPage() {
                         through silently, and shop storefronts show a &quot;Heads up&quot; warning the guest can
                         proceed past. For API users, a single order is refused with a 409 (MTN_NOT_REGISTERED) and a
                         bulk order is refused whole; with that switch OFF, API orders sit pending until MTN
-                        enables the number. A number goes through if either Agent Portal has registered it or
-                        BundlePortal accepts it, whichever supplier is currently fulfilling MTN, so some sales
+                        enables the number. A number goes through if any switched-on server
+                        (below) approves it, whichever supplier is currently fulfilling MTN, so some sales
                         your active supplier could have delivered may still be turned away. Checking a number also submits it for registration — turning a switch
                         off later does not undo that. Changes apply within a minute.
                     </p>
@@ -2136,6 +2170,43 @@ export default function FulfillmentPage() {
                             </div>
                         </div>
                     ))}
+                    <div className="pt-2 border-t space-y-2">
+                        <p className="text-xs font-bold">Servers that can approve a number</p>
+                        <p className="text-xs text-muted-foreground">
+                            A number goes through if ANY switched-on server approves it. Server 2 follows the
+                            BundlePortal MTN route above: on Auto it accepts MTN 3, MTN 2 and MTN; on a picked
+                            route it checks only that route. With every server off, the check is skipped and
+                            all MTN numbers go through.
+                        </p>
+                        {([
+                            { server: 'server1', title: 'Server 1', detail: 'Agent Portal. Checking also submits the number to MTN for registration.' },
+                            { server: 'server2', title: 'Server 2', detail: 'BundlePortal (check only).' },
+                            { server: 'server3', title: 'Server 3', detail: 'Kuntanii (check only).' },
+                        ] as const).map(({ server, title, detail }) => (
+                            <div key={server} className="flex items-center gap-3 p-3 bg-background rounded-xl border">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-bold">{title}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">{detail}</p>
+                                </div>
+                                <div className="flex items-center gap-3 shrink-0">
+                                    <Switch
+                                        checked={mtnGateServers[server]}
+                                        onCheckedChange={(enabled) => saveMtnGateServer(server, enabled)}
+                                        disabled={savingMtnServer !== null}
+                                        id={`mtn-gate-${server}`}
+                                    />
+                                    <label htmlFor={`mtn-gate-${server}`} className="text-xs font-bold w-7">
+                                        {savingMtnServer === server ? '...' : mtnGateServers[server] ? 'ON' : 'OFF'}
+                                    </label>
+                                </div>
+                            </div>
+                        ))}
+                        {!mtnGateServers.server1 && !mtnGateServers.server2 && !mtnGateServers.server3 && (
+                            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                                Every server is off — the registration check is skipped and no MTN number is refused.
+                            </p>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
 

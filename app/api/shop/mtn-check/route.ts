@@ -4,6 +4,7 @@ import { Redis } from '@upstash/redis'
 import { createServerClient } from '@/lib/supabase'
 import { verifyMtnWhitelist } from '@/lib/agentportal-service'
 import { verifyMtnNumbers } from '@/lib/bundleportal-service'
+import { loadMtnRouteSetting, routesToVerify } from '@/lib/bundleportal-mtn-routes'
 import { verifyKuntaniiNumbers } from '@/lib/kuntanii-service'
 import { validateGhanaianPhone } from '@/lib/phone-validation'
 import { recordRegistrationResults } from '@/lib/mtn-registration-gate'
@@ -105,7 +106,8 @@ export async function POST(request: NextRequest) {
         }
 
         if (server === 2) {
-            const { success, allowed, failed, error } = await verifyMtnNumbers([number])
+            const routeSetting = await loadMtnRouteSetting(db)
+            const { success, allowed, failed, error } = await verifyMtnNumbers([number], 5, { routes: routesToVerify(routeSetting) })
             if (!success || failed.has(number)) {
                 return NextResponse.json(
                     { error: error || 'Could not check on Server 2 right now. Please try Server 1.' },

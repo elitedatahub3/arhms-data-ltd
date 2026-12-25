@@ -27,8 +27,36 @@ export const MTN_GATE_KEYS: Record<GateSurface, string> = {
  */
 export const LEGACY_MTN_GATE_KEY = 'mtn_registration_gate_enabled'
 
+/**
+ * Which servers may approve a number. A number passes if ANY switched-on server
+ * approves it. Server 1 = Agent Portal, Server 2 = BundlePortal, Server 3 = Kuntanii.
+ */
+export type GateServer = 'server1' | 'server2' | 'server3'
+export type GateServers = Record<GateServer, boolean>
+
+export const MTN_GATE_SERVER_KEYS: Record<GateServer, string> = {
+    server1: 'mtn_gate_server1_enabled',
+    server2: 'mtn_gate_server2_enabled',
+    server3: 'mtn_gate_server3_enabled',
+}
+
+/** What an absent row means — the servers the gate used before these switches existed. */
+export const DEFAULT_GATE_SERVERS: GateServers = { server1: true, server2: true, server3: false }
+
 /** Every key a gate decision can depend on, for callers that batch their reads. */
-export const ALL_MTN_GATE_KEYS = [MTN_GATE_KEYS.shop, MTN_GATE_KEYS.site, MTN_GATE_KEYS.api, LEGACY_MTN_GATE_KEY]
+export const ALL_MTN_GATE_KEYS = [
+    MTN_GATE_KEYS.shop, MTN_GATE_KEYS.site, MTN_GATE_KEYS.api, LEGACY_MTN_GATE_KEY,
+    MTN_GATE_SERVER_KEYS.server1, MTN_GATE_SERVER_KEYS.server2, MTN_GATE_SERVER_KEYS.server3,
+]
+
+/** The server switches from raw admin_settings values. An absent row keeps its default. */
+export function resolveGateServers(raw: Record<string, unknown>): GateServers {
+    const read = (server: GateServer) => {
+        const v = raw[MTN_GATE_SERVER_KEYS[server]]
+        return v === undefined || v === null ? DEFAULT_GATE_SERVERS[server] : String(v) === 'true'
+    }
+    return { server1: read('server1'), server2: read('server2'), server3: read('server3') }
+}
 
 /**
  * Resolution from raw admin_settings values. Shared by the gate, the USSD route (which

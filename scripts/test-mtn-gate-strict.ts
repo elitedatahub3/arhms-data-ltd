@@ -44,6 +44,11 @@ let upstreamCalls = 0
 /** BundlePortal's verify_number — a second opinion that can only let a number through. */
 let bundlePortalMode: UpstreamMode = 'deny'
 let bundlePortalCalls = 0
+/** The routes the gate asked BundlePortal to check on the last call. */
+let bundlePortalRoutes: readonly string[] | undefined
+/** Kuntanii (Server 3) verify — like BundlePortal, can only let a number through. */
+let kuntaniiMode: UpstreamMode = 'deny'
+let kuntaniiCalls = 0
 /** How long each stubbed server takes to answer. Honours the caller's timeoutMs like a real abort. */
 let upstreamDelayMs = 0
 let bundlePortalDelayMs = 0
@@ -86,8 +91,9 @@ const originalLoad = (Module as any)._load
     }
     if (request === '@/lib/bundleportal-service') {
         return {
-            verifyMtnNumbers: async (msisdns: string[], _concurrency?: number, options?: { timeoutMs?: number }) => {
+            verifyMtnNumbers: async (msisdns: string[], _concurrency?: number, options?: { timeoutMs?: number; routes?: readonly string[] }) => {
                 bundlePortalCalls++
+                bundlePortalRoutes = options?.routes
                 try {
                     await answerAfter(bundlePortalDelayMs, options?.timeoutMs)
                 } catch (e: any) {
@@ -102,6 +108,15 @@ const originalLoad = (Module as any)._load
                     inFlight: new Set<string>(),
                     failed: new Set<string>(),
                 }
+            },
+        }
+    }
+    if (request === '@/lib/kuntanii-service') {
+        return {
+            verifyKuntaniiNumbers: async (msisdns: string[]) => {
+                kuntaniiCalls++
+                if (kuntaniiMode === 'fail') return { success: false, allowed: new Set<string>(), failed: new Set(msisdns), reasons: new Map(), error: 'stubbed outage' }
+                return { success: true, allowed: kuntaniiMode === 'allow' ? new Set(msisdns) : new Set<string>(), failed: new Set<string>(), reasons: new Map() }
             },
         }
     }
@@ -143,6 +158,7 @@ const {
     checkMtnRegistrationBatch,
     clearGateSettingsCache,
     MTN_GATE_KEYS,
+    MTN_GATE_SERVER_KEYS,
     LEGACY_MTN_GATE_KEY,
     USSD_NOT_REGISTERED_MESSAGE,
     USSD_REGISTRATION_UNVERIFIABLE_MESSAGE,
@@ -352,6 +368,62 @@ async function main() {
     }
     upstreamDelayMs = 0
     bundlePortalDelayMs = 0
+
+    // ── Server switches (Server 1/2/3) and Server 2 routes ──────────────────────
+    console.log('')
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { clearMtnRouteSettingCache } = require('@/lib/bundleportal-mtn-routes')
+    const S = (s1: boolean, s2: boolean, s3: boolean) => ({ server1: s1, server2: s2, server3: s3 })
+    const serverCases: Array<{
+        name: string; servers: { server1: boolean; server2: boolean; server3: boolean }
+        ap: UpstreamMode; bp: UpstreamMode; kt: UpstreamMode
+        wantBlocked: boolean; wantReason?: string
+        wantCalls: { ap: number; bp: number; kt: number }
+        route?: string; wantRoutes?: string[]
+    }> = [
+        { name: 'S1 off, S2 approves -> passes, Agent Portal never asked', servers: S(false, true, false), ap: 'allow', bp: 'allow', kt: 'deny', wantBlocked: false, wantCalls: { ap: 0, bp: 1, kt: 0 } },
+        { name: 'S1 off, S2 says no -> REFUSED unregistered', servers: S(false, true, false), ap: 'allow', bp: 'deny', kt: 'deny', wantBlocked: true, wantReason: 'unregistered', wantCalls: { ap: 0, bp: 1, kt: 0 } },
+        { name: 'S1 off, S2 fails -> REFUSED unverifiable', servers: S(false, true, false), ap: 'allow', bp: 'fail', kt: 'deny', wantBlocked: true, wantReason: 'unverifiable', wantCalls: { ap: 0, bp: 1, kt: 0 } },
+        { name: 'only S3 on, Kuntanii approves -> passes', servers: S(false, false, true), ap: 'deny', bp: 'deny', kt: 'allow', wantBlocked: false, wantCalls: { ap: 0, bp: 0, kt: 1 } },
+        { name: 'only S3 on, Kuntanii says no -> REFUSED unregistered', servers: S(false, false, true), ap: 'allow', bp: 'allow', kt: 'deny', wantBlocked: true, wantReason: 'unregistered', wantCalls: { ap: 0, bp: 0, kt: 1 } },
+        { name: 'S1 no, S3 approves -> passes', servers: S(true, false, true), ap: 'deny', bp: 'allow', kt: 'allow', wantBlocked: false, wantCalls: { ap: 1, bp: 0, kt: 1 } },
+        { name: 'S1 no, S2 off (even though it would approve) -> REFUSED', servers: S(true, false, false), ap: 'deny', bp: 'allow', kt: 'allow', wantBlocked: true, wantReason: 'unregistered', wantCalls: { ap: 1, bp: 0, kt: 0 } },
+        { name: 'S1 no, S3 fails -> still REFUSED unregistered (S1 decides)', servers: S(true, false, true), ap: 'deny', bp: 'deny', kt: 'fail', wantBlocked: true, wantReason: 'unregistered', wantCalls: { ap: 1, bp: 0, kt: 1 } },
+        { name: 'every server off -> check skipped, nothing asked', servers: S(false, false, false), ap: 'deny', bp: 'deny', kt: 'deny', wantBlocked: false, wantCalls: { ap: 0, bp: 0, kt: 0 } },
+        { name: 'route Auto -> S2 checks MTN 3, MTN 2, MTN', servers: S(false, true, false), ap: 'deny', bp: 'allow', kt: 'deny', wantBlocked: false, wantCalls: { ap: 0, bp: 1, kt: 0 }, route: 'auto', wantRoutes: ['mtn_3', 'mtn_2', 'mtn'] },
+        { name: 'route MTN 2 picked -> S2 checks MTN 2 only', servers: S(false, true, false), ap: 'deny', bp: 'allow', kt: 'deny', wantBlocked: false, wantCalls: { ap: 0, bp: 1, kt: 0 }, route: 'mtn_2', wantRoutes: ['mtn_2'] },
+    ]
+    for (const tc of serverCases) {
+        upstreamMode = tc.ap; bundlePortalMode = tc.bp; kuntaniiMode = tc.kt
+        upstreamCalls = 0; bundlePortalCalls = 0; kuntaniiCalls = 0; bundlePortalRoutes = undefined
+        clearGateSettingsCache(); clearMtnRouteSettingCache()
+        const db = makeSupabase(tc.route ? { fulfillment_settings: JSON.stringify({ bundleportal_mtn_route: tc.route }) } : {})
+        const r = await checkMtnRegistrationStrict(db, MTN, 'MTN', { enabled: true, servers: tc.servers })
+        const problems: string[] = []
+        if (r.blocked !== tc.wantBlocked) problems.push(`blocked=${r.blocked}, want ${tc.wantBlocked}`)
+        if (tc.wantReason && r.reason !== tc.wantReason) problems.push(`reason=${r.reason}, want ${tc.wantReason}`)
+        const calls = { ap: upstreamCalls, bp: bundlePortalCalls, kt: kuntaniiCalls }
+        if (JSON.stringify(calls) !== JSON.stringify(tc.wantCalls)) problems.push(`calls=${JSON.stringify(calls)}, want ${JSON.stringify(tc.wantCalls)}`)
+        if (tc.wantRoutes && JSON.stringify(bundlePortalRoutes) !== JSON.stringify(tc.wantRoutes)) problems.push(`routes=${JSON.stringify(bundlePortalRoutes)}, want ${JSON.stringify(tc.wantRoutes)}`)
+        if (problems.length === 0) { console.log(`  PASS  ${tc.name}`); passed++ }
+        else { console.log(`  FAIL  ${tc.name}`); for (const p of problems) console.log(`          ${p}`); failed++ }
+    }
+
+    // The web (batch) path reads the switches from admin_settings.
+    upstreamMode = 'deny'; bundlePortalMode = 'deny'; kuntaniiMode = 'allow'
+    upstreamCalls = 0; bundlePortalCalls = 0; kuntaniiCalls = 0
+    clearGateSettingsCache()
+    const web = await checkMtnRegistrationBatch(makeSupabase({
+        [MTN_GATE_KEYS.site]: 'true',
+        [MTN_GATE_SERVER_KEYS.server2]: 'false',
+        [MTN_GATE_SERVER_KEYS.server3]: 'true',
+    }), [{ phoneNumber: MTN, packageNetwork: 'MTN' }], 'site')
+    if (web.unregistered.length === 0 && bundlePortalCalls === 0 && kuntaniiCalls === 1) {
+        console.log('  PASS  web path: switches read from admin_settings (S2 off, S3 approves -> passes)'); passed++
+    } else {
+        console.log('  FAIL  web path switches', { unregistered: web.unregistered, bundlePortalCalls, kuntaniiCalls }); failed++
+    }
+    clearGateSettingsCache()
 
     // The messages are read off a feature-phone screen and sent through Hubtel, which
     // throws on non-ASCII and truncates past ~160 chars.

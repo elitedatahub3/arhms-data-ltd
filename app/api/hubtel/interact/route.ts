@@ -5,6 +5,8 @@ import { isUssdEnabled, USSD_ENABLED_KEY, USSD_OFFLINE_MESSAGE } from '@/lib/uss
 import {
     checkMtnRegistrationStrict,
     resolveGateEnabled,
+    resolveGateServers,
+    type GateServers,
     ALL_MTN_GATE_KEYS,
     isMtnPackageNetwork,
     USSD_NOT_REGISTERED_MESSAGE,
@@ -186,6 +188,8 @@ interface UssdFlags {
     paymentProvider: PaymentProvider;
     /** Refuse MTN data orders to numbers that are not registered yet. */
     mtnGateEnabled: boolean;
+    /** Which servers may approve an MTN number (Admin → MTN Number Registration). */
+    mtnGateServers?: GateServers;
     /**
      * Registered users skip the short code (lib/ussd-member.ts). On unless an admin
      * writes 'false' to ussd_member_skip_code — the kill switch if it misbehaves.
@@ -268,6 +272,7 @@ async function getUssdFlags(): Promise<UssdFlags> {
             // stops the service, and applying it here would be borrowing a rule from an
             // unrelated decision.
             mtnGateEnabled: resolveGateEnabled(raw, 'site'),
+            mtnGateServers: resolveGateServers(raw),
             memberSkipCode: String(raw[MEMBER_SKIP_CODE_KEY] ?? 'true').toLowerCase() !== 'false',
             afaEnabled: String(raw[AFA_ENABLED_KEY] ?? 'true').toLowerCase() !== 'false',
             afaStorefrontOpen: String(raw['storefront_afa_enabled'] ?? '') === 'true',
@@ -1039,7 +1044,7 @@ export async function POST(req: Request) {
                         getSupabaseAdmin(),
                         recipientMobile,
                         sessionData.network,
-                        { enabled: ussdFlags.mtnGateEnabled }
+                        { enabled: ussdFlags.mtnGateEnabled, servers: ussdFlags.mtnGateServers }
                     );
                     if (gate.blocked) {
                         endSession(SessionId);

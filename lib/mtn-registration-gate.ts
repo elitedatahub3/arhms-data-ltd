@@ -33,11 +33,14 @@
  * So do not "restore consistency" by wiring this into an API v1 route. That exemption
  * is the requirement; scripts/test-mtn-gate-strict.ts asserts the whole import graph.
  *
- * A number counts as registered if Agent Portal (Server 1) has enabled it OR
- * BundlePortal (Server 2) accepts it. Both are asked in parallel; BundlePortal can only
- * turn a refusal into a pass, never the reverse, and its answers are not cached (the
- * cache's positives are permanent and mean "Agent Portal enabled"). See
- * BUNDLEPORTAL_IN_GATE to go back to Agent Portal only.
+ * A number counts as registered if ANY switched-on server approves it: Agent Portal
+ * (Server 1), BundlePortal (Server 2, on the routes the BundlePortal MTN route setting
+ * names: all three on Auto) or Kuntanii (Server 3). Each has an admin switch
+ * (MTN_GATE_SERVER_KEYS; defaults 1 and 2 on, 3 off). They are asked in parallel. While
+ * Server 1 is on it alone decides "unregistered" vs "unknown"; the others can only turn
+ * a refusal into a pass, and their answers are not cached (the cache's positives are
+ * permanent and mean "Agent Portal enabled", so the cache is ignored while Server 1 is
+ * off). With every server off the check is skipped.
  *
  * Three things worth knowing before you change anything here:
  *
@@ -62,16 +65,29 @@
  */
 import { verifyMtnWhitelist } from '@/lib/agentportal-service'
 import { verifyMtnNumbers as verifyBundlePortalNumbers } from '@/lib/bundleportal-service'
+import { loadMtnRouteSetting, routesToVerify } from '@/lib/bundleportal-mtn-routes'
+import { verifyKuntaniiNumbers } from '@/lib/kuntanii-service'
 import { validateGhanaianPhone } from '@/lib/phone-validation'
 import { redactIdentifier } from '@/lib/safe-log'
-import { ALL_MTN_GATE_KEYS, resolveGateEnabled, type GateSurface } from '@/lib/mtn-gate-keys'
+import {
+    ALL_MTN_GATE_KEYS,
+    DEFAULT_GATE_SERVERS,
+    resolveGateEnabled,
+    resolveGateServers,
+    type GateServer,
+    type GateServers,
+    type GateSurface,
+} from '@/lib/mtn-gate-keys'
 
 export {
     ALL_MTN_GATE_KEYS,
     LEGACY_MTN_GATE_KEY,
     MTN_GATE_KEYS,
+    MTN_GATE_SERVER_KEYS,
     resolveGateEnabled,
+    resolveGateServers,
     type GateSurface,
+    type GateServers,
 } from '@/lib/mtn-gate-keys'
 
 /**
@@ -114,14 +130,15 @@ const USSD_BUNDLEPORTAL_TIMEOUT_MS = 4000
  */
 const BUNDLEPORTAL_CONCURRENCY = 10
 
-/**
- * Whether BundlePortal (Server 2) is asked as a second opinion. Back ON since 2026-12-04
- * at the admin's request (it was off from 2026-11-15). Set to false for Agent Portal only.
- *
- * The cost: a number only BundlePortal accepts cannot be delivered by Agent Portal, so
- * if Agent Portal is fulfilling MTN that paid order waits as pending until it is enabled.
+/** Kuntanii (Server 3) checks up to 100 numbers per call, so one budget covers a batch. */
+const USSD_KUNTANII_TIMEOUT_MS = 4000
+
+/*
+ * Which servers are asked is now an admin switch per server (Admin → Fulfillment →
+ * MTN Number Registration; see MTN_GATE_SERVER_KEYS). The cost of a secondary server
+ * stays the same: a number only BundlePortal or Kuntanii accepts cannot be delivered by
+ * Agent Portal, so if Agent Portal is fulfilling MTN that paid order waits as pending.
  */
-const BUNDLEPORTAL_IN_GATE = true
 
 /** The single wait time quoted to buyers. Change it here and everywhere follows. */
 export const REGISTRATION_WAIT_TEXT = 'up to 2 weeks'
@@ -194,7 +211,7 @@ export function registrationRequiredBody(phoneNumbers: string[], total?: number)
 
 // ─── Admin settings (memoized) ──────────────────────────────────────────────────
 
-type GateSettings = Record<GateSurface, boolean>
+type GateSettings = Record<GateSurface, boolean> & { servers: GateServers }
 
 let settingsCache: { value: GateSettings; expiresAt: number } | null = null
 
@@ -217,7 +234,7 @@ let settingsCache: { value: GateSettings; expiresAt: number } | null = null
 async function loadGateSettings(supabase: any): Promise<GateSettings> {
     if (settingsCache && settingsCache.expiresAt > Date.now()) return settingsCache.value
 
-    const disabled: GateSettings = { shop: false, site: false, api: false }
+    const disabled: GateSettings = { shop: false, site: false, api: false, servers: DEFAULT_GATE_SERVERS }
 
     try {
         const { data, error } = await supabase
@@ -234,6 +251,7 @@ async function loadGateSettings(supabase: any): Promise<GateSettings> {
             shop: resolveGateEnabled(raw, 'shop'),
             site: resolveGateEnabled(raw, 'site'),
             api: resolveGateEnabled(raw, 'api'),
+            servers: resolveGateServers(raw),
         }
 
         settingsCache = { value, expiresAt: Date.now() + SETTINGS_TTL_MS }
@@ -356,8 +374,11 @@ function collectCandidates(
  * fail-open and fail-closed entry points below.
  */
 interface ResolveOptions {
+    /** Which servers may approve a number (the admin's switches). */
+    servers: GateServers
     agentPortalMs: number
     bundlePortalMs: number
+    kuntaniiMs: number
     /**
      * Return as soon as either server says every candidate is registered, instead of
      * waiting for the other one too. Only the strict path sets it — it is used for a
@@ -372,7 +393,7 @@ interface ResolveOptions {
      */
     settleOnFirstPass?: boolean
     /** Called with each server's elapsed time and outcome — strict path logging. */
-    onServerResult?: (server: 'agentportal' | 'bundleportal', ms: number, outcome: string) => void
+    onServerResult?: (server: 'agentportal' | 'bundleportal' | 'kuntanii', ms: number, outcome: string) => void
 }
 
 async function resolveRegistrationStatuses(
@@ -382,12 +403,24 @@ async function resolveRegistrationStatuses(
 ): Promise<Map<string, RegistrationStatus>> {
     const statusByNumber = new Map<string, RegistrationStatus>()
     if (candidates.length === 0) return statusByNumber
+    const { servers } = opts
 
-    const needsUpstream: string[] = []
-    const cached = await readCache(supabase, candidates)
+    // The server whose failure makes a number 'unknown' (not 'unregistered'). Agent
+    // Portal when it is on — the others can only turn a refusal into a pass, as before
+    // these switches existed. With it off, the next switched-on server takes its place.
+    const primary: GateServer | null = servers.server1 ? 'server1' : servers.server2 ? 'server2' : servers.server3 ? 'server3' : null
+    if (!primary) return statusByNumber
+
+    // The cache holds Agent Portal's own answers, so it only counts while Server 1 is on.
+    const [cached, routeSetting] = await Promise.all([
+        servers.server1 ? readCache(supabase, candidates) : Promise.resolve(new Map<string, CachedRow>()),
+        servers.server2 ? loadMtnRouteSetting(supabase) : Promise.resolve('auto' as const),
+    ])
     const staleBefore = Date.now() - NEGATIVE_TTL_MS
+    const needsUpstream: string[] = []
 
     for (const number of candidates) {
+        if (!servers.server1) continue
         const row = cached.get(number)
         if (row?.is_registered) {
             // A number does not become un-registered. Positive results are permanent.
@@ -399,21 +432,32 @@ async function resolveRegistrationStatuses(
         }
     }
 
-    // BundlePortal is asked about every number not already known registered — including
-    // cached negatives, since its answers are never cached — alongside Agent Portal
-    // rather than after it, so the wait is the slower of the two, not their sum.
-    const needsBundlePortal = BUNDLEPORTAL_IN_GATE
-        ? candidates.filter(n => statusByNumber.get(n) !== 'registered')
-        : []
-    if (needsUpstream.length === 0 && needsBundlePortal.length === 0) return statusByNumber
+    // Servers 2 and 3 are asked about every number not already known registered —
+    // including cached negatives, since their answers are never cached — alongside
+    // Agent Portal rather than after it, so the wait is the slowest, not the sum.
+    const notYetRegistered = candidates.filter(n => statusByNumber.get(n) !== 'registered')
+    const needsBundlePortal = servers.server2 ? notYetRegistered : []
+    const needsKuntanii = servers.server3 ? notYetRegistered : []
+    if (needsUpstream.length === 0 && needsBundlePortal.length === 0 && needsKuntanii.length === 0) return statusByNumber
 
     const allRegistered = () => candidates.every(n => statusByNumber.get(n) === 'registered')
     let signalPass: () => void = () => {}
     const firstPass = new Promise<void>(resolve => { signalPass = resolve })
     const afterAnswer = () => { if (opts.settleOnFirstPass && allRegistered()) signalPass() }
 
+    // How a secondary server's answer is applied: a yes always passes; a no or a
+    // failure only sets the status when that server is the primary one.
+    const applySecondary = (server: GateServer, asked: string[], allowed: Set<string>, failed: Set<string>) => {
+        for (const number of asked) {
+            if (allowed.has(number)) statusByNumber.set(number, 'registered')
+            else if (server === primary && statusByNumber.get(number) !== 'registered') {
+                statusByNumber.set(number, failed.has(number) ? 'unknown' : 'unregistered')
+            }
+        }
+    }
+
     // Each server's answer is applied the moment it lands, so whichever is faster can
-    // settle a settleOnFirstPass caller without waiting on the other.
+    // settle a settleOnFirstPass caller without waiting on the others.
     const agentPortalDone = needsUpstream.length === 0 ? Promise.resolve() : (async () => {
         const started = Date.now()
         const { success, allowed, error } = await verifyMtnWhitelist(needsUpstream, { timeoutMs: opts.agentPortalMs })
@@ -422,7 +466,7 @@ async function resolveRegistrationStatuses(
         if (!success) {
             console.error('[MtnGate] Verify failed for', needsUpstream.length, 'number(s):', error)
             opts.onServerResult?.('agentportal', Date.now() - started, `failed: ${error}`)
-            // Never downgrade: BundlePortal may already have passed this number.
+            // Never downgrade: another server may already have passed this number.
             for (const number of needsUpstream) {
                 if (statusByNumber.get(number) !== 'registered') statusByNumber.set(number, 'unknown')
             }
@@ -445,27 +489,51 @@ async function resolveRegistrationStatuses(
         await recordRegistrationResults(supabase, results)
     })()
 
-    // BundlePortal can only turn a refusal or an unknown into a pass. If it failed or
-    // has no key, nothing changes — so the fail-open/fail-closed rules still hold.
+    // BundlePortal checks the routes the admin's MTN route setting names: all three
+    // (MTN 3, MTN 2, MTN) on Auto, otherwise only the picked one.
     const bundlePortalDone = needsBundlePortal.length === 0 ? Promise.resolve() : (async () => {
         const started = Date.now()
         const result = await verifyBundlePortalNumbers(
-            needsBundlePortal, BUNDLEPORTAL_CONCURRENCY, { timeoutMs: opts.bundlePortalMs }
-        ).catch((error: any) => ({ success: false, allowed: new Set<string>(), error: error?.message }))
+            needsBundlePortal, BUNDLEPORTAL_CONCURRENCY, { timeoutMs: opts.bundlePortalMs, routes: routesToVerify(routeSetting) }
+        ).catch((error: any) => ({ success: false, allowed: new Set<string>(), failed: new Set(needsBundlePortal), error: error?.message }))
 
         if (!result.success) {
             console.error('[MtnGate] BundlePortal verify failed:', result.error)
         }
-        for (const number of result.allowed) statusByNumber.set(number, 'registered')
+        applySecondary('server2', needsBundlePortal, result.allowed,
+            result.success ? (result.failed ?? new Set<string>()) : new Set(needsBundlePortal))
         opts.onServerResult?.('bundleportal', Date.now() - started, !result.success
             ? `failed: ${result.error}`
             : (result.allowed.size === needsBundlePortal.length ? 'registered' : 'unregistered'))
         afterAnswer()
     })()
 
+    // Kuntanii (Server 3): check only, never cached. Its client has no per-call budget,
+    // so the gate's own timeout is enforced here; a late answer counts as a failure.
+    const kuntaniiDone = needsKuntanii.length === 0 ? Promise.resolve() : (async () => {
+        const started = Date.now()
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), opts.kuntaniiMs) })
+        const result = await Promise.race([
+            verifyKuntaniiNumbers(needsKuntanii).catch((error: any) => ({ success: false, allowed: new Set<string>(), failed: new Set(needsKuntanii), error: error?.message })),
+            timeout,
+        ]).finally(() => clearTimeout(timer))
+        const answered = result ?? { success: false, allowed: new Set<string>(), failed: new Set(needsKuntanii), error: `timed out after ${opts.kuntaniiMs}ms` }
+
+        if (!answered.success) {
+            console.error('[MtnGate] Kuntanii verify failed:', answered.error)
+        }
+        applySecondary('server3', needsKuntanii, answered.allowed,
+            answered.success ? answered.failed : new Set(needsKuntanii))
+        opts.onServerResult?.('kuntanii', Date.now() - started, !answered.success
+            ? `failed: ${answered.error}`
+            : (answered.allowed.size === needsKuntanii.length ? 'registered' : 'unregistered'))
+        afterAnswer()
+    })()
+
     // Caught here, not left to the race: after an early return the losing server's
     // promise is unobserved, and an unhandled rejection would crash the instance.
-    const settled = Promise.all([agentPortalDone, bundlePortalDone].map(p =>
+    const settled = Promise.all([agentPortalDone, bundlePortalDone, kuntaniiDone].map(p =>
         p.catch((error: any) => console.error('[MtnGate] Server check threw:', error?.message))))
     await Promise.race([firstPass, settled])
     return statusByNumber
@@ -486,7 +554,7 @@ export async function checkMtnRegistrationBatch(
     const settings = await loadGateSettings(supabase)
     if (!settings[surface]) return { unregistered: [], statusByNumber: new Map() }
 
-    return runRegistrationCheck(supabase, entries)
+    return runRegistrationCheck(supabase, entries, settings.servers)
 }
 
 /** True when the admin toggle for `surface` is on, i.e. unregistered numbers are refused. */
@@ -505,14 +573,16 @@ export async function checkMtnRegistrationAdvisory(
     rawPhone: string,
     packageNetwork: string
 ): Promise<RegistrationGateResult> {
-    const { unregistered } = await runRegistrationCheck(supabase, [{ phoneNumber: rawPhone, packageNetwork }])
+    const { servers } = await loadGateSettings(supabase)
+    const { unregistered } = await runRegistrationCheck(supabase, [{ phoneNumber: rawPhone, packageNetwork }], servers)
     if (unregistered.length === 0) return { gated: false }
     return { gated: true, normalizedNumber: unregistered[0] }
 }
 
 async function runRegistrationCheck(
     supabase: any,
-    entries: Array<{ phoneNumber: string; packageNetwork: string }>
+    entries: Array<{ phoneNumber: string; packageNetwork: string }>,
+    servers: GateServers
 ): Promise<BatchGateResult> {
     const empty: BatchGateResult = { unregistered: [], statusByNumber: new Map() }
 
@@ -522,7 +592,7 @@ async function runRegistrationCheck(
     const statusByNumber = await resolveRegistrationStatuses(
         supabase,
         Array.from(candidates),
-        { agentPortalMs: UPSTREAM_TIMEOUT_MS, bundlePortalMs: UPSTREAM_TIMEOUT_MS }
+        { servers, agentPortalMs: UPSTREAM_TIMEOUT_MS, bundlePortalMs: UPSTREAM_TIMEOUT_MS, kuntaniiMs: UPSTREAM_TIMEOUT_MS }
     )
 
     const unregistered = Array.from(statusByNumber.entries())
@@ -569,8 +639,8 @@ export type StrictGateResult =
  * again. Money taken over USSD for data we cannot deliver is money we have to find and
  * refund by hand. So an order we could not verify is one we do not take money for.
  *
- * Both servers are asked (Server 1 = Agent Portal, Server 2 = BundlePortal), each on
- * its own budget, and the first "registered" settles it. The cost is real and worth
+ * Every switched-on server is asked (Server 1 = Agent Portal, Server 2 = BundlePortal,
+ * Server 3 = Kuntanii), each on its own budget, and the first "registered" settles it. The cost is real and worth
  * stating: while BOTH are down or unconfigured, every MTN USSD data sale stops. That is
  * the accepted trade, not an oversight.
  *
@@ -584,9 +654,17 @@ export async function checkMtnRegistrationStrict(
     supabase: any,
     rawPhone: string,
     packageNetwork: string,
-    opts: { enabled: boolean; timeoutMs?: number }
+    opts: { enabled: boolean; timeoutMs?: number; servers?: GateServers }
 ): Promise<StrictGateResult> {
     if (!opts.enabled) return { blocked: false }
+
+    // Every server switched off: nothing could approve a number, so refusing would stop
+    // every MTN USSD data sale. Treat it as the gate being off instead.
+    const servers = opts.servers ?? DEFAULT_GATE_SERVERS
+    if (!servers.server1 && !servers.server2 && !servers.server3) {
+        console.warn("[MtnGate] USSD check skipped - every server is switched off")
+        return { blocked: false }
+    }
 
     // Not a plain MTN bundle, or not an MTN number: the whitelist has no bearing on
     // this sale, so refusing it would block on a check that does not apply.
@@ -594,18 +672,20 @@ export async function checkMtnRegistrationStrict(
     if (candidates.size === 0) return { blocked: false }
 
     const [number] = Array.from(candidates)
-    const servers: string[] = []
+    const timings: string[] = []
     const statusByNumber = await resolveRegistrationStatuses(supabase, [number], {
-        // An explicit override applies to both servers, as the single budget used to.
+        // An explicit override applies to every server, as the single budget used to.
+        servers,
         agentPortalMs: opts.timeoutMs ?? USSD_AGENTPORTAL_TIMEOUT_MS,
+        kuntaniiMs: opts.timeoutMs ?? USSD_KUNTANII_TIMEOUT_MS,
         bundlePortalMs: opts.timeoutMs ?? USSD_BUNDLEPORTAL_TIMEOUT_MS,
         settleOnFirstPass: true,
-        onServerResult: (server, ms, outcome) => servers.push(`${server}=${outcome} ${ms}ms`),
+        onServerResult: (server, ms, outcome) => timings.push(`${server}=${outcome} ${ms}ms`),
     })
 
     // What each server said and how long it took, so the two budgets can be tuned from
     // production logs. A server missing from the list had not answered when we returned.
-    const timing = servers.join(', ') || 'cache'
+    const timing = timings.join(', ') || 'cache'
     const status = statusByNumber.get(number)
     if (status === 'registered') {
         console.log('[MtnGate] USSD passed', redactIdentifier(number), '-', timing)
@@ -660,6 +740,8 @@ export async function checkMtnNumbersForApi(
 
     const statusByNumber = mtn.length > 0
         ? await resolveRegistrationStatuses(supabase, mtn, {
+            servers: settings.servers,
+            kuntaniiMs: UPSTREAM_TIMEOUT_MS,
             agentPortalMs: UPSTREAM_TIMEOUT_MS,
             bundlePortalMs: UPSTREAM_TIMEOUT_MS,
         })
