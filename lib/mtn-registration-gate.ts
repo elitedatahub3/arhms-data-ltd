@@ -66,7 +66,9 @@
 import { verifyMtnWhitelist } from '@/lib/agentportal-service'
 import { verifyMtnNumbers as verifyBundlePortalNumbers } from '@/lib/bundleportal-service'
 import { loadMtnRouteSetting, routesToVerify } from '@/lib/bundleportal-mtn-routes'
-import { verifyKuntaniiNumbers } from '@/lib/kuntanii-service'
+// Not lib/kuntanii-service: it pulls in web-push (Node-only) and this module is
+// bundled into the edge USSD route. See lib/kuntanii-verify.ts.
+import { verifyKuntaniiForGate } from '@/lib/kuntanii-verify'
 import { validateGhanaianPhone } from '@/lib/phone-validation'
 import { redactIdentifier } from '@/lib/safe-log'
 import {
@@ -508,17 +510,11 @@ async function resolveRegistrationStatuses(
         afterAnswer()
     })()
 
-    // Kuntanii (Server 3): check only, never cached. Its client has no per-call budget,
-    // so the gate's own timeout is enforced here; a late answer counts as a failure.
+    // Kuntanii (Server 3): check only, never cached. A late answer counts as a failure.
     const kuntaniiDone = needsKuntanii.length === 0 ? Promise.resolve() : (async () => {
         const started = Date.now()
-        let timer: ReturnType<typeof setTimeout> | undefined
-        const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), opts.kuntaniiMs) })
-        const result = await Promise.race([
-            verifyKuntaniiNumbers(needsKuntanii).catch((error: any) => ({ success: false, allowed: new Set<string>(), failed: new Set(needsKuntanii), error: error?.message })),
-            timeout,
-        ]).finally(() => clearTimeout(timer))
-        const answered = result ?? { success: false, allowed: new Set<string>(), failed: new Set(needsKuntanii), error: `timed out after ${opts.kuntaniiMs}ms` }
+        const answered = await verifyKuntaniiForGate(needsKuntanii, opts.kuntaniiMs)
+            .catch((error: any) => ({ success: false, allowed: new Set<string>(), failed: new Set(needsKuntanii), error: error?.message }))
 
         if (!answered.success) {
             console.error('[MtnGate] Kuntanii verify failed:', answered.error)

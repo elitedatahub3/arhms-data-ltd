@@ -111,9 +111,9 @@ const originalLoad = (Module as any)._load
             },
         }
     }
-    if (request === '@/lib/kuntanii-service') {
+    if (request === '@/lib/kuntanii-verify') {
         return {
-            verifyKuntaniiNumbers: async (msisdns: string[]) => {
+            verifyKuntaniiForGate: async (msisdns: string[]) => {
                 kuntaniiCalls++
                 if (kuntaniiMode === 'fail') return { success: false, allowed: new Set<string>(), failed: new Set(msisdns), reasons: new Map(), error: 'stubbed outage' }
                 return { success: true, allowed: kuntaniiMode === 'allow' ? new Set(msisdns) : new Set<string>(), failed: new Set<string>(), reasons: new Map() }
@@ -498,6 +498,18 @@ async function main() {
     console.log('')
     const fs = require('fs') as typeof import('fs')
     const pathMod = require('path') as typeof import('path')
+
+    // The gate is bundled into the EDGE USSD route: nothing it imports may reach
+    // Node-only code. kuntanii-service lazily imports web-push (http/https/net), which
+    // broke the production build once.
+    {
+        const gateSrc = fs.readFileSync(pathMod.join(REPO_ROOT, 'lib/mtn-registration-gate.ts'), 'utf8')
+        const verifySrc = fs.readFileSync(pathMod.join(REPO_ROOT, 'lib/kuntanii-verify.ts'), 'utf8')
+        const bad = /from\s+['"]@\/lib\/(kuntanii-service|web-push)['"]/.test(gateSrc)
+            || /from\s+['"]|import\(/.test(verifySrc)
+        if (bad) { console.log('  FAIL  gate must not import kuntanii-service/web-push; kuntanii-verify must import nothing'); failed++ }
+        else { console.log('  PASS  gate imports stay edge-safe'); passed++ }
+    }
 
     const MUST_NOT_GATE = [
         // The page reads the 409 body and shows the dialog. It must not import the gate
