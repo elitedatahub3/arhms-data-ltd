@@ -41,6 +41,10 @@ export interface BundlePortalReconcileResult {
 }
 
 const REFUND_WINDOW_MS = 24 * 60 * 60_000
+// Read the WHOLE backlog. The supplier's history is fetched in one batch, so
+// extra orders cost no extra API calls. This was 50, oldest first: once 50 old
+// orders sat undelivered at BundlePortal, nothing newer was ever checked.
+const BACKLOG_LIMIT = 1000
 const isRefundLabel = (raw: string | undefined) => /refund|revers/i.test(raw || '')
 
 export async function reconcileBundlePortalOrders(opts: { runBudgetMs?: number; scanBudgetMs?: number } = {}): Promise<BundlePortalReconcileResult> {
@@ -68,11 +72,11 @@ export async function reconcileBundlePortalOrders(opts: { runBudgetMs?: number; 
     try {
         const { data, error } = await (supabase
             .from('shop_orders') as any)
-            .select('id, status, created_at')
+            .select('id, status, supplier_status, created_at')
             .eq('fulfilled_by', 'bundleportal')
             .eq('status', 'processing')
             .order('created_at', { ascending: true })
-            .limit(50)
+            .limit(BACKLOG_LIMIT)
         if (error) errors.push(`shop_orders query failed: ${error.message}`)
         else shopOrders = data || []
     } catch (err: any) {
@@ -82,11 +86,11 @@ export async function reconcileBundlePortalOrders(opts: { runBudgetMs?: number; 
     try {
         const { data, error } = await (supabase
             .from('orders') as any)
-            .select('id, shop_order_id, status, created_at, phone_number, size')
+            .select('id, shop_order_id, status, supplier_status, created_at, phone_number, size')
             .eq('fulfillment_method', 'bundleportal')
             .eq('status', 'processing')
             .order('created_at', { ascending: true })
-            .limit(50)
+            .limit(BACKLOG_LIMIT)
         if (error) errors.push(`orders query failed: ${error.message}`)
         else mainOrders = data || []
     } catch (err: any) {
@@ -209,9 +213,14 @@ export async function reconcileBundlePortalOrders(opts: { runBudgetMs?: number; 
                 // merged statement would take order completion down with it.
                 const supplierLabel = (hit.raw || '').trim().toLowerCase() || null
                 const isTerminal = newStatus === 'completed' || newStatus === 'failed'
-                await (supabase.from(table) as any)
-                    .update({ supplier_status: isTerminal ? null : supplierLabel })
-                    .eq('id', order.id)
+                const nextLabel = isTerminal ? null : supplierLabel
+                // Skip the write when nothing changed, so a large backlog of
+                // still-processing orders does not eat the run budget.
+                if ((order.supplier_status ?? null) !== nextLabel) {
+                    await (supabase.from(table) as any)
+                        .update({ supplier_status: nextLabel })
+                        .eq('id', order.id)
+                }
 
                 if (!isTerminal) {
                     noteSupplierLabel(hit.raw)

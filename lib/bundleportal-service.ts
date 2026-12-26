@@ -507,11 +507,21 @@ export async function fetchRecentOrderStatuses(opts: {
             if (statuses.size === wanted.size) { stopReason = 'all_found'; break }
             if (Date.now() >= deadline) { stopReason = 'time_budget'; break }
 
-            const { status, ok, data, rawText } = await callApi(
+            const readPage = () => callApi(
                 'get_transactions',
                 { limit: pageSize, offset },
                 Math.max(2_000, deadline - Date.now())
             )
+            let res = await readPage()
+            // They answer 429/503 now and then when busy. Retry the page instead of
+            // abandoning the scan, which left every older order unchecked.
+            for (const waitMs of [1_500, 3_000]) {
+                const busy = res.status === 429 || res.status >= 500
+                if (!busy || Date.now() + waitMs >= deadline) break
+                await new Promise(resolve => setTimeout(resolve, waitMs))
+                res = await readPage()
+            }
+            const { status, ok, data, rawText } = res
             if (!ok || data?.success !== true) {
                 console.error(`[BundlePortal] get_transactions failed (HTTP ${status}) at offset ${offset}:`, data?.message || rawText.slice(0, 300))
                 stopReason = 'fetch_failed'
