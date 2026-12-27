@@ -5,6 +5,9 @@ import Link from '@/components/intent-link'
 import type { BrandConfig } from '@/lib/brand-context'
 import { ShopAnnouncementBox } from '@/components/dashboard/ShopAnnouncementBox'
 import { PromoHeroCarousel } from '@/components/dashboard/PromoHeroCarousel'
+import { useFestive } from '@/components/festive/FestiveContext'
+import { IcicleEdge } from '@/components/festive/IcicleEdge'
+import { ChristmasGreetingCard } from '@/components/festive/ChristmasGreetingCard'
 import { cn, formatCurrency } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -62,6 +65,7 @@ const STATUS_DISPLAY = {
 } as const
 
 export default function SubDashboard() {
+  const festive = useFestive()
   const [data, setData] = useState<SubDashboardData | null>(null)
   const [brand, setBrand] = useState<BrandConfig | null>(null)
   const [loading, setLoading] = useState(true)
@@ -224,6 +228,9 @@ export default function SubDashboard() {
         </div>
       </div>
 
+      {/* Christmas greeting — only while the admin theme is on */}
+      {festive && <ChristmasGreetingCard />}
+
       {data.status === 'pending' && (
         <Card className="border-amber-300/70 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900">
           <CardContent className="p-5 flex items-start gap-3">
@@ -277,6 +284,7 @@ export default function SubDashboard() {
       <div className="grid lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 overflow-hidden border border-border/70 shadow-sm bg-gradient-to-br from-primary to-blue-700 dark:to-blue-800">
           <CardContent className="p-8 relative">
+            {festive && <IcicleEdge height={26} className="absolute inset-x-0 top-0" />}
             {/* Decorative pattern */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-32 h-32 bg-black/20 rounded-full blur-2xl -ml-16 -mb-16 pointer-events-none" />
