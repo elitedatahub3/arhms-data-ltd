@@ -12,6 +12,7 @@ import {
     MessageSquare,
     Wifi,
     BadgeCheck,
+    TicketPercent,
     type LucideIcon,
 } from 'lucide-react'
 
@@ -31,6 +32,7 @@ export const shopNavItems: NavItem[] = [
     { href: '/dashboard/shop/pricing', label: 'Pricing', icon: Tag },
     { href: '/dashboard/shop/orders', label: 'Orders', icon: ShoppingCart },
     { href: '/dashboard/shop/afa-orders', label: 'AFA Orders', icon: BadgeCheck },
+    { href: '/dashboard/shop/promos', label: 'Promo Codes', icon: TicketPercent },
     { href: '/dashboard/shop/utilities', label: 'Bill Payments', icon: Receipt },
     { href: '/dashboard/shop/bundles', label: 'Standard Bundles', icon: Wifi },
     { href: '/dashboard/shop/ussd', label: 'USSD Code', icon: Smartphone },
@@ -56,6 +58,8 @@ export const subShopNavItems: NavItem[] = [
     { href: '/dashboard/sub/storefront-orders', label: 'Store Orders', icon: ClipboardList },
     // Shared with owners: /api/shop/afa/orders resolves the caller's own shop_profiles row.
     { href: '/dashboard/shop/afa-orders', label: 'AFA Orders', icon: BadgeCheck },
+    // Shared with owners: /api/shop/promos resolves the caller's own shop_profiles row.
+    { href: '/dashboard/shop/promos', label: 'Promo Codes', icon: TicketPercent },
     // Storefront bill margin. Paying a bill yourself is the shared /dashboard/utilities page.
     { href: '/dashboard/sub/utilities', label: 'Bill Payments', icon: Receipt },
     // Shared with owners: /api/shop/bundle-pricing resolves the caller's own shop_profiles row.

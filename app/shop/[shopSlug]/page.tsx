@@ -105,6 +105,7 @@ export default async function ShopPage({ params }: Props) {
             'bundles_enabled_at',
             'bundles_provider_mtn',
             'christmas_theme_enabled',
+            'storefront_promo_enabled',
         ]) as any)
 
     // Read on its own so a database without migration 20261127020000 (no such

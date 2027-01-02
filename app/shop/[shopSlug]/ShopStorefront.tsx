@@ -8,6 +8,8 @@ import { formatCurrency } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import StorefrontUtilities from '@/components/shop/storefront-utilities'
 import StorefrontMtnCheck from '@/components/shop/storefront-mtn-check'
+import { StorefrontPromo, type AppliedPromo } from '@/components/shop/storefront-promo'
+import { normalisePromoCode } from '@/lib/shop-promo-rules'
 import { resolveProvider, resolveProviderForScope, isMomoPromptProvider, SCOPE_PROVIDERS, PROVIDER_LABEL, type PaymentProvider } from '@/lib/payment-provider'
 import { NETWORK_ORDER, NetworkLogo, detectPayNetwork, type PayNetwork } from '@/lib/networks'
 import { DeliveryStatusCard } from '@/components/delivery/DeliveryStatusCard'
@@ -272,6 +274,15 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     const [payPhone, setPayPhone] = useState('')
     const [payNetwork, setPayNetwork] = useState<PayNetwork | null>(null)
     const [payNetworkManual, setPayNetworkManual] = useState(false)
+
+    // Promo code. Typed by the buyer or carried in by a shared ?promo= link.
+    const isPromoEnabled = String(adminSettings['storefront_promo_enabled']) === 'true'
+    const [promoCode, setPromoCode] = useState(() => normalisePromoCode(searchParams.get('promo')).replace(/[^A-Z0-9]/g, '').slice(0, 15))
+    const [promo, setPromo] = useState<AppliedPromo | null>(null)
+    const [promoRejected, setPromoRejected] = useState<string | null>(null)
+    // A discount belongs to the bundle it was checked on.
+    const activePromo = isPromoEnabled && promo && promo.packageId === selectedPackage?.id ? promo : null
+    const dataPrice = activePromo ? activePromo.netPrice : selectedPackage?.selling_price ?? 0
 
     // Airtime State
     const [isAirtimeOpen, setIsAirtimeOpen] = useState(false)
@@ -852,10 +863,20 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                     ...(needsMomoDetails ? { payerPhone: cleanPayPhone, payerNetwork: payNetwork } : {}),
                     guestEmail: email.trim() || undefined,
                     provider: webPaymentProvider,
+                    ...(activePromo ? { promoCode: activePromo.code } : {}),
                     ...(acknowledgeUnregistered ? { acknowledgeUnregistered: true } : {}),
                 }),
             })
             const data = await res.json()
+
+            // The code stopped working between the preview and now. The sheet goes
+            // back to the full price, so the buyer decides with the real number.
+            if (res.status === 409 && data?.code === 'PROMO_REJECTED') {
+                setLoading(false)
+                setPromo(null)
+                setPromoRejected(`${data.error} You have not been charged.`)
+                return
+            }
 
             // Storefront gate is OFF: the number isn't registered, but the guest may
             // still go ahead. Nothing has been charged yet.
@@ -2389,6 +2410,12 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                     </div>
                 )}
 
+                {isPromoEnabled && promoCode && !selectedPackage && filteredPackages.length > 0 && (
+                    <p className="mb-4 rounded-sm border-2 border-dashed border-[var(--brand-color)] px-4 py-3 text-sm font-bold text-gray-900 dark:text-gray-100">
+                        Code {promoCode} is ready. Pick a bundle to see your price.
+                    </p>
+                )}
+
                 {/* Package grid */}
                 {filteredPackages.length === 0 ? (
                     <div className="text-center py-24 text-gray-400 flex flex-col items-center">
@@ -2407,7 +2434,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                             
                             return (
                                 <button
-                                    key={pkg.id} onClick={() => { setErrorMsg(null); setSelectedPackage(pkg) }}
+                                    key={pkg.id} onClick={() => { setErrorMsg(null); setPromoRejected(null); setSelectedPackage(pkg) }}
                                     className={cn(
                                         'relative rounded-[24px] overflow-hidden transition-[transform,box-shadow,opacity] duration-200 active:scale-95 text-left flex flex-col',
                                         cardStyle.bg,
@@ -2588,6 +2615,20 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     />
                                 </div>
 
+                                {isPromoEnabled && (
+                                    <StorefrontPromo
+                                        key={selectedPackage.id}
+                                        shopSlug={shop.shop_slug}
+                                        packageId={selectedPackage.id}
+                                        code={promoCode}
+                                        onCodeChange={(c) => { setPromoCode(c); setPromoRejected(null) }}
+                                        applied={activePromo}
+                                        onApplied={setPromo}
+                                        rejected={promoRejected}
+                                        disabled={loading}
+                                    />
+                                )}
+
                                 {/* The page-level banner sits behind this sheet, so repeat it here */}
                                 {errorMsg && (
                                     <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
@@ -2614,7 +2655,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     <div className="flex items-center justify-between text-sm">
                                         <dt className="font-semibold text-gray-500 dark:text-gray-400">Bundle</dt>
                                         <dd className="font-bold tabular text-gray-900 dark:text-gray-100">
-                                            {formatCurrency(selectedPackage.selling_price)}
+                                            {activePromo && <s className="mr-2 font-semibold text-gray-400">{formatCurrency(selectedPackage.selling_price)}</s>}
+                                            {formatCurrency(dataPrice)}
                                         </dd>
                                     </div>
                                     <div className="flex items-center justify-between text-sm">
@@ -2632,7 +2674,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     {loading
                                         ? <><Loader2 className="w-5 h-5 animate-spin" /> {pollingRef ? 'Waiting for approval...' : 'Processing...'}</>
                                         : needsMomoDetails
-                                            ? <><Smartphone className="w-5 h-5" /> Pay {formatCurrency(selectedPackage.selling_price)}</>
+                                            ? <><Smartphone className="w-5 h-5" /> Pay {formatCurrency(dataPrice)}</>
                                             : <><Smartphone className="w-5 h-5" /> Proceed to payment</>}
                                 </button>
 

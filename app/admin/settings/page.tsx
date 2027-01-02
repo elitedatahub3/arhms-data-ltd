@@ -37,6 +37,7 @@ export default function AdminSettingsPage() {
     // Developer API price, every API caller. Blank = their role fee.
     const [afaPriceApi, setAfaPriceApi] = useState('')
     const [storefrontAfaEnabled, setStorefrontAfaEnabled] = useState(false)
+    const [storefrontPromoEnabled, setStorefrontPromoEnabled] = useState(false)
     const [dealerPromoEnabled, setDealerPromoEnabled] = useState(false)
     const [landingRcOnlyEnabled, setLandingRcOnlyEnabled] = useState(false)
     const [christmasThemeEnabled, setChristmasThemeEnabled] = useState(false)
@@ -131,6 +132,7 @@ export default function AdminSettingsPage() {
             setAfaPriceDealer(settingsMap.afa_price_dealer || '15')
             setAfaPriceApi(settingsMap.afa_price_api || '')
             setStorefrontAfaEnabled(settingsMap.storefront_afa_enabled === 'true')
+            setStorefrontPromoEnabled(String(settingsMap.storefront_promo_enabled) === 'true')
             setUssdEnabled(settingsMap.ussd_enabled === 'true')
             setUssdDialCode(settingsMap.ussd_dial_code || '')
             setUssdActivationPriceCustomer(settingsMap.ussd_activation_price_customer || '50')
@@ -200,6 +202,7 @@ export default function AdminSettingsPage() {
             { key: 'afa_price_dealer', value: afaPriceDealer },
             { key: 'afa_price_api', value: afaPriceApi },
             { key: 'storefront_afa_enabled', value: String(storefrontAfaEnabled) },
+            { key: 'storefront_promo_enabled', value: String(storefrontPromoEnabled) },
             { key: 'dealer_promo_enabled', value: String(dealerPromoEnabled) },
             { key: 'landing_rc_only_enabled', value: String(landingRcOnlyEnabled) },
             { key: 'christmas_theme_enabled', value: String(christmasThemeEnabled) },
@@ -732,6 +735,16 @@ export default function AdminSettingsPage() {
                                     </p>
                                 </div>
                                 <Switch checked={storefrontAfaEnabled} onCheckedChange={setStorefrontAfaEnabled} />
+                            </div>
+                            <div className="flex items-center justify-between p-4 border rounded-lg">
+                                <div className="space-y-0.5">
+                                    <Label className="text-base">Promo Codes on Storefronts</Label>
+                                    <p className="text-sm text-muted-foreground">
+                                        When ON, customers can use codes made by shop owners and sub-agents. Each discount comes out of the
+                                        seller&apos;s own profit, never yours. Turning it OFF stops new discounts; payments already started still go through.
+                                    </p>
+                                </div>
+                                <Switch checked={storefrontPromoEnabled} onCheckedChange={setStorefrontPromoEnabled} />
                             </div>
                             <div className="flex items-center justify-between p-4 border rounded-lg">
                                 <div className="space-y-0.5">
