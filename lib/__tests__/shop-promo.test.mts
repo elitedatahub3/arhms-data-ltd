@@ -52,3 +52,19 @@ test('codes are read without caring about case or spaces', () => {
     assert.ok(PROMO_CODE_PATTERN.test('XMAS5'))
     for (const bad of ['', 'AB', 'HELLO-5', 'A'.repeat(16)]) assert.ok(!PROMO_CODE_PATTERN.test(bad))
 })
+
+test('start and end times: exact when given, the whole day when not', async () => {
+    const { promoInstant, promoPicked, promoNote } = await import('../../components/shop/promos/promo-types.ts')
+    assert.equal(promoInstant('2027-01-22', '18:00', 'end'), '2027-01-22T18:00:00Z')
+    assert.equal(promoInstant('2027-01-22', '', 'end'), '2027-01-22T23:59:59Z')
+    assert.equal(promoInstant('2027-01-22', '', 'start'), '2027-01-22T00:00:00Z')
+    assert.equal(promoInstant('', '18:00', 'end'), null)
+    // Opening and saving an edit must not move the time.
+    const back = promoPicked('2027-01-22T18:00:00+00:00')
+    assert.equal(promoInstant(back.date, back.time, 'end'), '2027-01-22T18:00:00Z')
+    const now = Date.parse('2027-01-02T12:00:00Z')
+    const note = (ends_at: string) => promoNote({ package_ids: null, starts_at: null, ends_at }, now)
+    assert.equal(note('2027-01-22T18:00:00Z'), 'All bundles, until 22 Jan, 6:00 pm')
+    assert.equal(note('2027-01-22T12:05:00Z'), 'All bundles, until 22 Jan, 12:05 pm')
+    assert.equal(note('2027-01-22T23:59:59Z'), 'All bundles, until 22 Jan')
+})

@@ -16,7 +16,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn, formatCurrency } from '@/lib/utils'
 import { computePromoDiscount, normalisePromoCode, PROMO_CODE_PATTERN, type PromoDiscountType } from '@/lib/shop-promo-rules'
 import { PromoVoucher } from './promo-voucher'
-import { promoNote, type Promo, type PromoBundle, type PromoShopInfo } from './promo-types'
+import { promoInstant, promoNote, promoPicked, type Promo, type PromoBundle, type PromoShopInfo } from './promo-types'
 
 const QUICK: Record<PromoDiscountType, number[]> = { percent: [5, 10, 15, 20], fixed: [0.5, 1, 2, 5] }
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s))
@@ -35,8 +35,8 @@ export function PromoBuilder({
     const [type, setType] = useState<PromoDiscountType>(editing?.discount_type ?? 'percent')
     const [value, setValue] = useState(editing ? String(editing.discount_value) : '5')
     const [maxOff, setMaxOff] = useState(editing?.max_discount != null ? String(editing.max_discount) : '')
-    const [starts, setStarts] = useState(editing?.starts_at?.slice(0, 10) ?? '')
-    const [ends, setEnds] = useState(editing?.ends_at?.slice(0, 10) ?? '')
+    const [starts, setStarts] = useState(() => promoPicked(editing?.starts_at))
+    const [ends, setEnds] = useState(() => promoPicked(editing?.ends_at))
     const [maxUses, setMaxUses] = useState(editing?.max_uses != null ? String(editing.max_uses) : '')
     const [oncePer, setOncePer] = useState(editing ? editing.per_customer_limit != null : true)
     const [allBundles, setAllBundles] = useState(!editing?.package_ids)
@@ -51,8 +51,8 @@ export function PromoBuilder({
         discount_type: type,
         discount_value: amount,
         max_discount: type === 'percent' && maxOff.trim() ? num(maxOff) : null,
-        starts_at: starts ? `${starts}T00:00:00Z` : null,
-        ends_at: ends ? `${ends}T23:59:59Z` : null,
+        starts_at: promoInstant(starts.date, starts.time, 'start'),
+        ends_at: promoInstant(ends.date, ends.time, 'end'),
         max_uses: maxUses.trim() ? num(maxUses) : null,
         per_customer_limit: oncePer ? editing?.per_customer_limit ?? 1 : null,
         package_ids: allBundles ? null : [...picked],
@@ -88,6 +88,7 @@ export function PromoBuilder({
         if (!editing && !PROMO_CODE_PATTERN.test(cleanCode)) { setError('Use 3 to 15 letters and numbers for the code, for example XMAS5'); return }
         if (!(amount > 0)) { setError('Enter a discount above zero'); return }
         if (!allBundles && !picked.size) { setError('Choose at least one bundle, or use all bundles'); return }
+        if (payload.starts_at && payload.ends_at && payload.ends_at <= payload.starts_at) { setError('The end must be after the start'); return }
         setSaving(true)
         setError(null)
         try {
@@ -198,11 +199,30 @@ export function PromoBuilder({
                 )}
 
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-2"><Label htmlFor="promo-start">Starts</Label><Input id="promo-start" type="date" value={starts} onChange={(e) => setStarts(e.target.value)} /></div>
-                        <div className="space-y-2"><Label htmlFor="promo-end">Ends</Label><Input id="promo-end" type="date" value={ends} onChange={(e) => setEnds(e.target.value)} /></div>
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="promo-quick">
+                        <span id="promo-quick" className="w-full text-sm font-medium">How long should it run?</span>
+                        {([['2 hours', 2], ['Today only', 0], ['7 days', 168]] as const).map(([label, hours]) => (
+                            <button key={label} type="button"
+                                onClick={() => {
+                                    const end = promoPicked(new Date(Date.now() + hours * 3_600_000).toISOString())
+                                    setStarts({ date: '', time: '' })
+                                    setEnds(hours === 2 ? end : { date: end.date, time: '23:59' })
+                                }}
+                                className="rounded-full border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                {label}
+                            </button>
+                        ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">Leave the dates empty to start now and run until you pause it.</p>
+                    {([['Starts', starts, setStarts], ['Ends', ends, setEnds]] as const).map(([label, at, setAt]) => (
+                        <fieldset key={label} className="space-y-2">
+                            <legend className="text-sm font-medium">{label}</legend>
+                            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)] gap-2">
+                                <Input type="date" aria-label={`${label} on date`} value={at.date} onChange={(e) => setAt(e.target.value ? { ...at, date: e.target.value } : { date: '', time: '' })} className="px-3 dark:[color-scheme:dark]" />
+                                <Input type="time" aria-label={`${label} at time`} value={at.time} disabled={!at.date} onChange={(e) => setAt({ ...at, time: e.target.value })} className="px-3 dark:[color-scheme:dark]" />
+                            </div>
+                        </fieldset>
+                    ))}
+                    <p className="text-xs text-muted-foreground">Ghana time. Leave both empty to start now and run until you pause it. Without a time, the whole day counts.</p>
                     <div className="flex items-center justify-between gap-3">
                         <Label htmlFor="promo-uses">Total uses</Label>
                         <Input id="promo-uses" inputMode="numeric" placeholder="No limit" value={maxUses} onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ''))} className="w-28" />
