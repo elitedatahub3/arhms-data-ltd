@@ -43,9 +43,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS shop_promo_codes_shop_code_idx
 
 CREATE TABLE IF NOT EXISTS public.shop_promo_redemptions (
     id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    -- RESTRICT: a used code is switched off, never deleted.
-    promo_id       uuid NOT NULL REFERENCES public.shop_promo_codes(id) ON DELETE RESTRICT,
-    shop_id        uuid NOT NULL,
+    -- NO ACTION: a used code is switched off, never deleted. Not RESTRICT, which
+    -- would also stop a whole shop from being deleted (shop_id cascades below).
+    promo_id       uuid NOT NULL REFERENCES public.shop_promo_codes(id) ON DELETE NO ACTION,
+    shop_id        uuid NOT NULL REFERENCES public.shop_profiles(id) ON DELETE CASCADE,
     package_id     uuid NOT NULL,
     reference      text NOT NULL UNIQUE,
     -- 233XXXXXXXXX: the paying number, or the beneficiary when the payer is unknown.

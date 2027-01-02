@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ success: true })
 }
 
-/** Only a code nobody has used. The database refuses the rest (ON DELETE RESTRICT). */
+/** Only a code nobody has used. The database refuses the rest (foreign key). */
 export async function DELETE(_request: NextRequest, { params }: Params) {
     const ctx = await loadPromoShop()
     if (ctx.ok === false) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
