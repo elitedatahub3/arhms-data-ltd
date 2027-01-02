@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { loadPromoShop, parsePromoInput } from '@/lib/shop-promo-admin'
+import { loadPromoShop, parsePromoInput, savePromoRow } from '@/lib/shop-promo-admin'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -19,13 +19,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         patch = parsed.row
     }
 
-    const { data, error } = await ctx.db
+    const { data, error } = await savePromoRow(patch, (row) => ctx.db
         .from('shop_promo_codes')
-        .update({ ...patch, updated_at: new Date().toISOString() })
+        .update({ ...row, updated_at: new Date().toISOString() })
         .eq('id', id)
         .eq('shop_id', ctx.shop.id)
         .select('id')
-        .maybeSingle()
+        .maybeSingle())
     if (error) {
         console.error('[ShopPromos] update failed:', error.message)
         return NextResponse.json({ error: 'The code could not be saved. Try again.' }, { status: 500 })

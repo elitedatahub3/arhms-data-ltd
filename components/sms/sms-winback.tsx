@@ -73,7 +73,7 @@ export function SmsWinback({
     const promos = useMemo<Promo[]>(() => (promoData?.enabled ? promoData.promos.filter((p) => promoState(p) === 'live') : []), [promoData])
     const promo = promos.find((p) => p.id === promoId) ?? null
     const suggested = useMemo(() => {
-        const link = promoData ? `${shopUrl(promoData.shop.slug)}${promo ? `?promo=${promo.code}` : ''}` : ''
+        const link = promoData ? `${shopUrl(promoData.shop.slug)}${promo && !promo.show_on_shop ? `?promo=${promo.code}` : ''}` : ''
         const off = promo && (promo.discount_type === 'percent' ? formatOff('percent', promo.discount_value) : `GHS ${promo.discount_value}`)
         return `Hi! We miss you at ${shopName || 'our shop'}. ${promo ? `Use code ${promo.code} for ${off} off your next bundle` : 'Your next data bundle is a tap away'}${link ? `: ${link}` : '.'}`
     }, [promo, promoData, shopName])

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isPromoSwitchOn, PROMO_SWITCH_KEY } from '@/lib/shop-promo'
-import { listPromoBundles, loadPromoShop, MAX_CODES_PER_SHOP, parsePromoInput } from '@/lib/shop-promo-admin'
+import { listPromoBundles, loadPromoShop, MAX_CODES_PER_SHOP, parsePromoInput, savePromoRow } from '@/lib/shop-promo-admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +38,7 @@ export async function GET() {
             per_customer_limit: p.per_customer_limit,
             package_ids: p.package_ids,
             is_active: p.is_active,
+            show_on_shop: p.show_on_shop === true,
             stats: { ...none, ...(stats.data?.[p.id] || {}) },
         })),
         bundles,
@@ -57,7 +58,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: `A shop can have ${MAX_CODES_PER_SHOP} codes. Delete one you have not used.` }, { status: 400 })
     }
 
-    const { data, error } = await db.from('shop_promo_codes').insert({ ...parsed.row, shop_id: shop.id }).select('id').single()
+    const { data, error } = await savePromoRow(parsed.row, (row) =>
+        db.from('shop_promo_codes').insert({ ...row, shop_id: shop.id }).select('id').single())
     if (error?.code === '23505') {
         return NextResponse.json({ error: `You already have a code called ${parsed.row.code}` }, { status: 409 })
     }

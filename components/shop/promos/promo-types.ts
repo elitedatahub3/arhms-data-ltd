@@ -12,6 +12,8 @@ export interface Promo {
     per_customer_limit: number | null
     package_ids: string[] | null
     is_active: boolean
+    /** Everyone on the shop's normal link gets it, not only people given the code. */
+    show_on_shop: boolean
     stats: { uses: number; customers: number; sales: number; discount: number }
 }
 

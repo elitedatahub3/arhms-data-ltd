@@ -9,6 +9,9 @@ import { cn } from '@/lib/utils'
 import StorefrontUtilities from '@/components/shop/storefront-utilities'
 import StorefrontMtnCheck from '@/components/shop/storefront-mtn-check'
 import { StorefrontPromo, type AppliedPromo } from '@/components/shop/storefront-promo'
+import { PromoVoucher } from '@/components/shop/promos/promo-voucher'
+import { promoNote } from '@/components/shop/promos/promo-types'
+import type { BundleOffer, ShopOffer } from '@/lib/shop-promo-offers'
 import { normalisePromoCode } from '@/lib/shop-promo-rules'
 import { resolveProvider, resolveProviderForScope, isMomoPromptProvider, SCOPE_PROVIDERS, PROVIDER_LABEL, type PaymentProvider } from '@/lib/payment-provider'
 import { NETWORK_ORDER, NetworkLogo, detectPayNetwork, type PayNetwork } from '@/lib/networks'
@@ -147,12 +150,16 @@ interface Package {
     size: string
     description: string | null
     selling_price: number
+    /** The best promo code showing on this shop for this bundle. */
+    offer?: BundleOffer | null
 }
 
 interface Props {
     shop: ShopData
     packages: Package[]
     adminSettings: Record<string, string>
+    /** Promo codes the owner shows to everyone. */
+    offers?: ShopOffer[]
     initialAnnouncement?: StorefrontAnnouncement | null
     /** Christmas decorations: admin switch on and the owner has not opted out. */
     festive?: boolean
@@ -260,7 +267,7 @@ const getNetworkCardStyle = (net: string) => {
     }
 }
 
-export default function ShopStorefront({ shop, packages, adminSettings, initialAnnouncement = null, festive = false }: Props) {
+export default function ShopStorefront({ shop, packages, adminSettings, offers = [], initialAnnouncement = null, festive = false }: Props) {
     const searchParams = useSearchParams()
     
     // Data State
@@ -278,6 +285,9 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     // Promo code. Typed by the buyer or carried in by a shared ?promo= link.
     const isPromoEnabled = String(adminSettings['storefront_promo_enabled']) === 'true'
     const [promoCode, setPromoCode] = useState(() => normalisePromoCode(searchParams.get('promo')).replace(/[^A-Z0-9]/g, '').slice(0, 15))
+    // A code the buyer brought beats the shop's own offer; otherwise the offer on
+    // the bundle they tap is applied for them.
+    const [ownCode, setOwnCode] = useState(!!promoCode)
     const [promo, setPromo] = useState<AppliedPromo | null>(null)
     const [promoRejected, setPromoRejected] = useState<string | null>(null)
     // A discount belongs to the bundle it was checked on.
@@ -287,6 +297,15 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     const [fullPriceOk, setFullPriceOk] = useState<string | null>(null)
     const unusedPromo = isPromoEnabled && promoCode && !activePromo && selectedPackage ? `${selectedPackage.id}:${promoCode}` : null
     const payingFullPrice = !!unusedPromo && fullPriceOk === unusedPromo
+    const pickBundle = (pkg: Package) => {
+        setErrorMsg(null)
+        setPromoRejected(null)
+        if (isPromoEnabled && !ownCode) {
+            setPromoCode(pkg.offer?.code ?? '')
+            setPromo(pkg.offer ? { packageId: pkg.id, ...pkg.offer } : null)
+        }
+        setSelectedPackage(pkg)
+    }
     const dataPrice = activePromo ? activePromo.netPrice : selectedPackage?.selling_price ?? 0
 
     // Airtime State
@@ -870,7 +889,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                     ...(needsMomoDetails ? { payerPhone: cleanPayPhone, payerNetwork: payNetwork } : {}),
                     guestEmail: email.trim() || undefined,
                     provider: webPaymentProvider,
-                    ...(activePromo ? { promoCode: activePromo.code } : {}),
+                    ...(activePromo ? { promoCode: activePromo.code, promoPrice: activePromo.netPrice } : {}),
                     ...(acknowledgeUnregistered ? { acknowledgeUnregistered: true } : {}),
                 }),
             })
@@ -881,6 +900,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
             if (res.status === 409 && data?.code === 'PROMO_REJECTED') {
                 setLoading(false)
                 setPromo(null)
+                // They have been told, so the next tap may pay the full price.
+                setFullPriceOk(`${selectedPackage.id}:${promoCode}`)
                 setPromoRejected(`${data.error} You have not been charged.`)
                 return
             }
@@ -1379,6 +1400,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     
     const brandContrastText = isLightColor(safeBrandColor) ? '#030712' : '#ffffff'
     const filteredPackages = packages.filter(p => p.network === (activeTab === 'mashup' ? 'Special MTN Mashup' : activeNetwork))
+    // At most two, so the offers never push the bundles off the first screen.
+    const shownOffers = offers.filter((o) => filteredPackages.some((p) => p.offer?.code === o.code)).slice(0, 2)
     const { feeAmount: airFee, totalPay: airTotal, airtimeToReceive } = calculateAirtimeFees()
 
     if (pageLoading) {
@@ -2417,7 +2440,16 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                     </div>
                 )}
 
-                {isPromoEnabled && promoCode && !selectedPackage && filteredPackages.length > 0 && (
+                {isPromoEnabled && !ownCode && shownOffers.length > 0 && (
+                    <div className="mb-6 space-y-3">
+                        {shownOffers.map((o) => (
+                            <PromoVoucher key={o.code} shopName={shop.shop_name} brandColor={shop.brand_color ?? null} code={o.code} type={o.type} value={o.value} note={promoNote(o)} className="max-w-md" />
+                        ))}
+                        <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">Already taken off the prices below. Just pick a bundle.</p>
+                    </div>
+                )}
+
+                {isPromoEnabled && ownCode && promoCode && !selectedPackage && filteredPackages.length > 0 && (
                     <p className="mb-4 rounded-sm border-2 border-dashed border-[var(--brand-color)] px-4 py-3 text-sm font-bold text-gray-900 dark:text-gray-100">
                         Code {promoCode} is ready. Pick a bundle to see your price.
                     </p>
@@ -2441,7 +2473,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                             
                             return (
                                 <button
-                                    key={pkg.id} onClick={() => { setErrorMsg(null); setPromoRejected(null); setSelectedPackage(pkg) }}
+                                    key={pkg.id} onClick={() => pickBundle(pkg)}
                                     className={cn(
                                         'relative rounded-[24px] overflow-hidden transition-[transform,box-shadow,opacity] duration-200 active:scale-95 text-left flex flex-col',
                                         cardStyle.bg,
@@ -2467,7 +2499,11 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                         {/* Center Content */}
                                         <div className={cn("text-center mt-8 mb-2 space-y-1 w-full", cardStyle.text)}>
                                             <h3 className="text-[32px] leading-none font-black tracking-tighter">{pkg.size}</h3>
-                                            <p className="text-lg font-bold">{formatCurrency(pkg.selling_price)}</p>
+                                            <p className="text-lg font-bold">
+                                                {isPromoEnabled && !ownCode && pkg.offer
+                                                    ? <><s className="block text-sm font-semibold leading-tight opacity-70">{formatCurrency(pkg.selling_price)}</s>{formatCurrency(pkg.offer.netPrice)}</>
+                                                    : formatCurrency(pkg.selling_price)}
+                                            </p>
                                             
                                             <p className="text-[11px] font-semibold opacity-90 mt-1.5 flex items-center justify-center gap-1">
                                                 <span className="w-1 h-1 rounded-full bg-current opacity-70"></span> {pkg.description && pkg.description !== 'Instant Delivery' ? pkg.description : 'Bundle Valid for 90 Days'}
@@ -2560,7 +2596,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                         shopSlug={shop.shop_slug}
                                         packageId={selectedPackage.id}
                                         code={promoCode}
-                                        onCodeChange={(c) => { setPromoCode(c); setPromoRejected(null) }}
+                                        onCodeChange={(c) => { setPromoCode(c); setOwnCode(!!c); setPromoRejected(null) }}
                                         applied={activePromo}
                                         onApplied={setPromo}
                                         rejected={promoRejected}

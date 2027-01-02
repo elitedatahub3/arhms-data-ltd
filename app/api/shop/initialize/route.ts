@@ -292,6 +292,10 @@ async function startCheckout(request: NextRequest, hold: PromoHold): Promise<Nex
                     packageId, pkg, sellingPrice, code: body.promoCode,
                 })
                 if (quote.ok === false) return promoRejected(quote.reason)
+                // Never charge more than the price on the buyer's screen.
+                if (Number(body.promoPrice) > 0 && quote.netPrice > Number(body.promoPrice) + 0.005) {
+                    return NextResponse.json({ error: 'This offer has changed. Tap Apply to see the new price.', code: 'PROMO_REJECTED', reason: 'changed' }, { status: 409 })
+                }
                 promoDiscount = quote.discount
                 promoCodeUsed = quote.promo.code
                 promoToHold = { promoId: quote.promo.id, originalPrice: sellingPrice, discount: quote.discount }

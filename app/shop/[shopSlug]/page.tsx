@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic'
 // so the ISR-cached HTML shell renders first, then JS hydrates — prevents
 // blank-screen crashes on low-end phones with limited RAM
 const ShopStorefront = dynamic(() => import('./ShopStorefront'), { loading: () => null })
+import { loadShopOffers, NO_OFFERS } from '@/lib/shop-promo-offers'
 import { ShopAssistant } from '@/components/shop/shop-assistant'
 
 interface Props {
@@ -247,6 +248,10 @@ export default async function ShopPage({ params }: Props) {
         .select('package_id, selling_price, data_packages(id, network, size, description, sort_order, is_available)')
         .eq('shop_id', shop.id) as any)
 
+    const { offers, byPackage } = String(adminSettingsMap['storefront_promo_enabled']) === 'true'
+        ? await loadShopOffers(supabaseAdmin, shop)
+        : NO_OFFERS
+
     const packages = (pricingRows || [])
         .filter((row: any) => row.data_packages?.is_available)
         .map((row: any) => ({
@@ -256,6 +261,7 @@ export default async function ShopPage({ params }: Props) {
             description: row.data_packages.description || null,
             sort_order: row.data_packages.sort_order ?? 999,
             selling_price: parseFloat(row.selling_price),
+            offer: byPackage[row.data_packages.id] ?? null,
         }))
         .sort((a: any, b: any) => a.network.localeCompare(b.network) || a.sort_order - b.sort_order)
 
@@ -319,7 +325,7 @@ export default async function ShopPage({ params }: Props) {
             {/* Here, not in ShopStorefront: that shows a loading screen until its
                 code arrives, and the snow should be falling from the first paint. */}
             {festive && <Snowfall />}
-            <ShopStorefront shop={{ ...shop, ownerRole }} packages={packages} adminSettings={adminSettingsMap} initialAnnouncement={initialAnnouncement} festive={festive} />
+            <ShopStorefront shop={{ ...shop, ownerRole }} packages={packages} adminSettings={adminSettingsMap} offers={offers} initialAnnouncement={initialAnnouncement} festive={festive} />
             {/* Renders nothing unless the storefront assistant is switched on for this shop. */}
             <ShopAssistant shopSlug={shop.shop_slug} brandColor={shop.brand_color} />
         </>

@@ -79,6 +79,20 @@ export async function listPromoBundles(db: any, shop: PromoShop): Promise<PromoB
         .sort((a, b) => a.network.localeCompare(b.network) || a.price - b.price)
 }
 
+/**
+ * Runs a save, and once more without show_on_shop if the database does not have
+ * that column yet (migration 20270102010000), so codes can still be made.
+ */
+export async function savePromoRow(
+    row: Record<string, unknown>,
+    save: (row: Record<string, unknown>) => PromiseLike<{ data: any; error: any }>
+): Promise<{ data: any; error: any }> {
+    const first = await save(row)
+    if (!['PGRST204', '42703'].includes(String(first.error?.code ?? '')) || !('show_on_shop' in row)) return first
+    const { show_on_shop: _unsaved, ...rest } = row
+    return save(rest)
+}
+
 const isMissing = (v: unknown) => v === undefined || v === null || v === ''
 
 /**
@@ -129,6 +143,8 @@ export function parsePromoInput(
         if (!Number.isInteger(n) || n < 1 || n > 1_000_000) return bad('Limits must be whole numbers of 1 or more')
         row[key] = n
     }
+
+    row.show_on_shop = body.show_on_shop !== false
 
     row.package_ids = null
     if (Array.isArray(body.package_ids)) {

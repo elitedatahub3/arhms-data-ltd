@@ -41,6 +41,7 @@ export function PromoBuilder({
     const [oncePer, setOncePer] = useState(editing ? editing.per_customer_limit != null : true)
     const [allBundles, setAllBundles] = useState(!editing?.package_ids)
     const [picked, setPicked] = useState<Set<string>>(new Set(editing?.package_ids ?? []))
+    const [onShop, setOnShop] = useState(editing ? editing.show_on_shop : true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -56,6 +57,7 @@ export function PromoBuilder({
         max_uses: maxUses.trim() ? num(maxUses) : null,
         per_customer_limit: oncePer ? editing?.per_customer_limit ?? 1 : null,
         package_ids: allBundles ? null : [...picked],
+        show_on_shop: onShop,
     }
 
     const covered = useMemo(() => bundles.filter((b) => allBundles || picked.has(b.id)), [bundles, allBundles, picked])
@@ -199,6 +201,11 @@ export function PromoBuilder({
                 )}
 
                 <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <div><Label htmlFor="promo-shop">Show on my shop</Label>
+                            <p className="text-xs text-muted-foreground">{onShop ? 'Everyone who opens your normal shop link gets the lower price. They type nothing.' : 'Private. Only people you give the code or its link to can use it.'}</p></div>
+                        <Switch id="promo-shop" checked={onShop} onCheckedChange={setOnShop} />
+                    </div>
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="promo-quick">
                         <span id="promo-quick" className="w-full text-sm font-medium">How long should it run?</span>
                         {([['2 hours', 2], ['Today only', 0], ['7 days', 168]] as const).map(([label, hours]) => (

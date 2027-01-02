@@ -79,13 +79,13 @@ export default function ShopPromosPage() {
     }
 
     const { shop, promos, bundles, enabled } = data
-    const link = (p: Promo) => `${shopUrl(shop.slug)}?promo=${p.code}`
+    const link = (p: Promo) => p.show_on_shop ? shopUrl(shop.slug) : `${shopUrl(shop.slug)}?promo=${p.code}`
     const copy = async (p: Promo) => {
         try { await navigator.clipboard.writeText(link(p)); toast.success('Link copied') }
         catch { toast.error('Your browser blocked copying. Press and hold the WhatsApp button to share instead.') }
     }
     const whatsapp = (p: Promo) => `https://wa.me/?text=${encodeURIComponent(
-        `Get ${formatOff(p.discount_type, p.discount_value)} off your data bundle at ${shop.name}. Use code ${p.code}: ${link(p)}`)}`
+        `Get ${formatOff(p.discount_type, p.discount_value)} off your data bundle at ${shop.name}. ${p.show_on_shop ? 'The lower price is already on' : `Use code ${p.code}`}: ${link(p)}`)}`
     // Codes customers can use now come first; each group stays newest first.
     const rank = (p: Promo) => ({ live: 0, scheduled: 1, paused: 2, used_up: 3, ended: 3 })[promoState(p)]
     const ordered = [...promos].sort((a, b) => rank(a) - rank(b))
@@ -116,7 +116,7 @@ export default function ShopPromosPage() {
                     <PromoVoucher shopName={shop.name} brandColor={shop.brandColor} code="WELCOME5" type="percent" value={5} note="Your first code could look like this" className="md:-rotate-2" />
                     <div className="space-y-4">
                         <h2 className="text-xl font-black">Make your first code</h2>
-                        <p className="text-sm text-muted-foreground">Pick a discount, see exactly what you keep on each bundle, then share the link on WhatsApp. The code fills itself in at checkout.</p>
+                        <p className="text-sm text-muted-foreground">Pick a discount, see exactly what you keep on each bundle, and it shows on your normal shop link for everyone. Customers type nothing.</p>
                         {bundles.length
                             ? <Button onClick={() => setBuilder({ editing: null })} className="h-11 gap-2 font-bold"><Plus className="h-4 w-4" /> New code</Button>
                             : <p className="text-sm font-medium">Set prices for your bundles first, then come back here.</p>}
@@ -132,19 +132,19 @@ export default function ShopPromosPage() {
                             <li key={p.id} className="min-w-0 space-y-3">
                                 <PromoVoucher shopName={shop.name} brandColor={shop.brandColor} code={p.code} type={p.discount_type} value={p.discount_value} note={promoNote(p)} muted={!shareable} reveal={p.id === newId} />
                                 <div className="flex items-baseline justify-between gap-3 px-1 text-sm">
-                                    <span className="flex items-center gap-2 font-semibold"><span className={cn('h-2 w-2 rounded-full', STATE[state].dot)} />{STATE[state].label}</span>
+                                    <span className="flex shrink-0 items-center gap-2 font-semibold"><span className={cn('h-2 w-2 rounded-full', STATE[state].dot)} />{STATE[state].label}{shareable && (p.show_on_shop ? ' on your shop' : ', private link')}</span>
                                     <span className="text-right text-muted-foreground tabular-nums">
                                         {p.stats.uses ? `${p.stats.uses}${p.max_uses ? ` of ${p.max_uses}` : ''} used, ${formatCurrency(Number(p.stats.sales))} in sales` : p.max_uses ? `0 of ${p.max_uses} used` : 'Not used yet'}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5">
                                     {shareable ? (
                                         <>
                                             <Button asChild variant="outline" className="h-10 min-w-0 flex-1 gap-1.5 px-2">
                                                 <a href={whatsapp(p)} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4 shrink-0" /> WhatsApp</a>
                                             </Button>
                                             <Button variant="outline" className="h-10 min-w-0 flex-1 gap-1.5 px-2" onClick={() => copy(p)}><Copy className="h-4 w-4 shrink-0" /> Copy link</Button>
-                                            <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" aria-label={`Edit ${p.code}`} title="Edit" disabled={busy} onClick={() => setBuilder({ editing: p })}><Pencil className="h-4 w-4" /></Button>
+                                            <Button variant="ghost" size="icon" className="h-10 w-8 shrink-0" aria-label={`Edit ${p.code}`} title="Edit" disabled={busy} onClick={() => setBuilder({ editing: p })}><Pencil className="h-4 w-4" /></Button>
                                         </>
                                     ) : (
                                         <>
@@ -158,12 +158,12 @@ export default function ShopPromosPage() {
                                         </>
                                     )}
                                     {shareable && (
-                                        <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" disabled={busy} title="Pause" aria-label={`Pause ${p.code}`}
+                                        <Button variant="ghost" size="icon" className="h-10 w-8 shrink-0" disabled={busy} title="Pause" aria-label={`Pause ${p.code}`}
                                             onClick={() => act(p, { method: 'PATCH', body: JSON.stringify({ is_active: false }) }, `${p.code} paused`)}>
                                             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pause className="h-4 w-4" />}
                                         </Button>
                                     )}
-                                    {p.stats.uses === 0 && <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" title="Delete" aria-label={`Delete ${p.code}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button>}
+                                    {p.stats.uses === 0 && <Button variant="ghost" size="icon" className="h-10 w-8 shrink-0" title="Delete" aria-label={`Delete ${p.code}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button>}
                                 </div>
                             </li>
                         )

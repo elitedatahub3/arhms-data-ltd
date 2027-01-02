@@ -43,7 +43,7 @@ function from(table: string) {
             return { data: added, error: null }
         }
         if (q.op === 'update') hit.forEach((r) => Object.assign(r, q.payload))
-        return { data: hit, error: null }
+        return { data: hit, error: null, count: hit.length }
     }
     const api: any = {
         select: () => api,
@@ -112,6 +112,10 @@ const load = (Module as any)._load
 const { POST } = require('@/app/api/shop/initialize/route')
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { processShopOrder } = require('@/lib/shop-order-processor')
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { loadShopOffers } = require('@/lib/shop-promo-offers')
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { savePromoRow } = require('@/lib/shop-promo-admin')
 
 // Lead L (role price 4.50) sells at 6.00, sub S1 at 6.80, sub-of-sub S2 at 8.00.
 const PKG = '11111111-1111-4111-8111-111111111111'
@@ -239,6 +243,57 @@ async function main() {
         seed(); tables.admin_settings[1].value = false
         const a = await buy('L'); const b = await buy('L', { promoCode: undefined })
         return [a.status === 409 && a.body.reason === 'unavailable' && b.status === 200, { a, b }]
+    })
+
+    // --- Offers on the shop's normal link ---
+    const offersFor = (shop: string) => {
+        tables.shop_pricing.forEach((p) => { p.pkg = tables.data_packages[0] })
+        return loadShopOffers(db, tables.shop_profiles.find((x) => x.id === shop))
+    }
+    for (const shop of ['L', 'S1', 'S2']) {
+        for (const promo of [{}, { discount_type: 'fixed', discount_value: 50 }]) {
+            await scenario(`${shop}: the price shown on the shop is the price charged (${promo.discount_type ?? 'percent'})`, async () => {
+                seed(0, { show_on_shop: true, ...promo })
+                const shown = (await offersFor(shop)).byPackage[PKG]
+                const r = await buy(shop, { promoCode: shown?.code, promoPrice: shown?.netPrice })
+                const s = await settle(r.body.reference)
+                return [shown.netPrice < SHELF[shop] && charges[0].amountGhs === shown.netPrice && s.success, { shown, r, s }]
+            })
+        }
+    }
+    await scenario('the best of several codes wins the bundle', async () => {
+        seed(0, { show_on_shop: true })
+        tables.shop_promo_codes.push({ ...tables.shop_promo_codes[0], id: 'p-big', code: 'BIG10', discount_value: 10 })
+        const o = await offersFor('L')
+        return [o.byPackage[PKG].code === 'BIG10' && o.offers.length === 1, o]
+    })
+    for (const [name, promo] of [
+        ['private code', { show_on_shop: false }], ['column not there yet', {}],
+        ['paused', { show_on_shop: true, is_active: false }],
+        ['ended', { show_on_shop: true, ends_at: '2020-01-01T00:00:00Z' }],
+        ['not started', { show_on_shop: true, starts_at: '2999-01-01T00:00:00Z' }],
+        ['another bundle', { show_on_shop: true, package_ids: ['zzz'] }],
+    ] as any[]) {
+        await scenario(`${name}: not shown on the shop`, async () => {
+            seed(0, promo); const o = await offersFor('L')
+            return [!o.offers.length && !Object.keys(o.byPackage).length, o]
+        })
+    }
+    await scenario('fully used: not shown on the shop', async () => {
+        seed(0, { show_on_shop: true, max_uses: 1 }); const r = await buy('L'); await settle(r.body.reference)
+        const o = await offersFor('L')
+        return [!o.offers.length, o]
+    })
+    await scenario('offer got smaller while the page was open: refused before any charge', async () => {
+        seed(0, { show_on_shop: true }); const r = await buy('L', { promoPrice: 5 })
+        return [r.status === 409 && r.body.reason === 'changed' && !charges.length && !tables.shop_promo_redemptions.length, r]
+    })
+    await scenario('codes can be saved before the new column exists, other errors are not retried', async () => {
+        const tries: Row[] = []
+        const a = await savePromoRow({ code: 'A', show_on_shop: true }, async (row: Row) => { tries.push(row); return 'show_on_shop' in row ? { data: null, error: { code: 'PGRST204' } } : { data: { id: 1 }, error: null } })
+        let n = 0
+        const b = await savePromoRow({ code: 'A', show_on_shop: true }, async () => { n++; return { data: null, error: { code: '23505' } } })
+        return [a.data?.id === 1 && tries.length === 2 && b.error.code === '23505' && n === 1, { a, b, n }]
     })
 
     console.log(`\n${passed} passed, ${failed} failed`)

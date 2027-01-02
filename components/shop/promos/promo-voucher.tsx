@@ -60,7 +60,7 @@ export function PromoVoucher({
                         {value > 0 ? formatOff(type, value) : '–'}
                         <span className="ml-1.5 text-base font-bold tracking-normal">off</span>
                     </p>
-                    <p className="mt-1.5 truncate text-xs opacity-90">{note || 'All bundles'}</p>
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-snug opacity-90">{note || 'All bundles'}</p>
                 </div>
             </div>
 
