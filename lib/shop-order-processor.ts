@@ -10,6 +10,7 @@ import { resolveChainCosts, splitChainProfit } from './pricing/chain-cost'
 import { ownerCostPrice } from './shop-price-limits'
 import { shopFeeSettingKeys, resolveShopFeePercent } from './gateway-fees'
 import { sendPushToUser } from './web-push'
+import { getPromoByReference, markPromoUsed } from './shop-promo'
 import type { PaymentProvider } from './payment-provider'
 
 // In-memory lock to prevent race conditions between frontend verification and Paystack webhooks
@@ -133,6 +134,7 @@ async function settleShopOrder(
         let verifiedCostPrice = 0
         let verifiedProfit = 0
         let adminCostAtTime = 0
+        let usedPromo = false
 
         // Sub-agent attribution. Stays null for every ordinary shop, which is
         // what keeps this change inert for the vast majority of orders.
@@ -228,7 +230,26 @@ async function settleShopOrder(
 
             if (!shopPrice || !pkg) return { success: false, error: 'Price configuration missing' }
 
-            const dbSellingPrice = parseFloat(shopPrice.selling_price)
+            // A promo code's discount was fixed when the payment started and is read
+            // back by reference, whatever has happened to the code since. Everything
+            // below (fee, amount check, profit split) works on what the buyer paid, so
+            // the discount lands on the seller's leg and the uplines keep theirs.
+            let promoDiscount = 0
+            if (metadata.channel !== 'ussd') {
+                const { redemption, failed } = await getPromoByReference(db, reference)
+                // Retryable on purpose: guessing "no discount" would record a correct
+                // payment as a permanent amount mismatch.
+                if (failed) return { success: false, error: 'Promo discount could not be read' }
+                if (redemption && redemption.shop_id === metadata.shop_id && redemption.package_id === metadata.package_id) {
+                    promoDiscount = Number(redemption.discount) || 0
+                    usedPromo = promoDiscount > 0
+                }
+            }
+
+            const shelfPrice = parseFloat(shopPrice.selling_price)
+            const dbSellingPrice = promoDiscount > 0
+                ? Math.round((shelfPrice - promoDiscount) * 100) / 100
+                : shelfPrice
             // USSD carries no gateway fee: the caller is charged exactly the shelf
             // price and the gateway absorbs its cut at settlement, so adding one here
             // would make every USSD order fail the amount check below. True of both
@@ -416,6 +437,7 @@ async function settleShopOrder(
                 return { success: false, error: 'Order creation failed' }
             }
             orderId = newOrder?.id
+            if (usedPromo) await markPromoUsed(db, reference, orderId!)
 
             await db.from('orders').insert({
                 user_id: shopProfile?.owner_id,

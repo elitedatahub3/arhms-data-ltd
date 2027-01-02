@@ -29,6 +29,8 @@ import {
 } from '@/lib/mtn-registration-gate'
 import { saveShopMeta, getShopMeta, deleteShopMeta } from '@/lib/shop-meta-store'
 import { ownerCostPrice } from '@/lib/shop-price-limits'
+import { getPromoByReference, isPromoSwitchOn, quotePromo, releasePromo, reservePromo, PROMO_SWITCH_KEY } from '@/lib/shop-promo'
+import { PROMO_MESSAGES, type PromoReason } from '@/lib/shop-promo-rules'
 
 // Redis client for distributed idempotency across all serverless instances.
 // In-memory Maps were removed — they reset on every Vercel cold start.
@@ -36,7 +38,29 @@ import { ownerCostPrice } from '@/lib/shop-price-limits'
 // which keeps a database copy so a Redis outage cannot stop checkout.
 const redis = Redis.fromEnv()
 
+/** The promo use held by this request, if any. */
+type PromoHold = { reference: string | null; resumed?: boolean }
+
 export async function POST(request: NextRequest) {
+    const hold: PromoHold = { reference: null }
+    const response = await startCheckout(request, hold)
+
+    // No prompt went out for this reference (or an earlier one was picked up
+    // instead), so give the code's use back. Settlement honours a released hold
+    // too, so this is safe even when a gateway error turns out to be a live prompt.
+    if (hold.reference && (hold.resumed || response.status >= 400)) {
+        const { createServerClient } = await import('@/lib/supabase')
+        await releasePromo(createServerClient(), hold.reference)
+    }
+    return response
+}
+
+/** The buyer typed a code we cannot honour. Nothing has been charged. */
+function promoRejected(reason: PromoReason) {
+    return NextResponse.json({ error: PROMO_MESSAGES[reason], code: 'PROMO_REJECTED', reason }, { status: 409 })
+}
+
+async function startCheckout(request: NextRequest, hold: PromoHold): Promise<NextResponse> {
     try {
         const body = await request.json()
         const { shopSlug, packageId, guestPhone, guestEmail, payerPhone, payerNetwork, orderType, network, amount, useExactAmount, isMashup, bundlePreference, otpCode, reference: existingRef } = body
@@ -125,6 +149,7 @@ export async function POST(request: NextRequest) {
                 'airtime_fee_telecel_customer', 'airtime_fee_telecel_agent',
                 'airtime_fee_at_customer', 'airtime_fee_at_agent',
                 'active_payment_provider_shop',
+                PROMO_SWITCH_KEY,
             ])
 
         const settings: Record<string, string> = {}
@@ -154,6 +179,9 @@ export async function POST(request: NextRequest) {
         let metadataPayload: any = {}
         let pkgNetwork = ''
         let pkgSize = ''
+        // Set when a promo code takes money off this order. Held further down, once
+        // every check that can still refuse the sale has passed.
+        let promoToHold: { promoId: string; originalPrice: number; discount: number } | null = null
 
         if (orderType === 'airtime') {
             if (settings.storefront_airtime_enabled === 'false') {
@@ -242,6 +270,37 @@ export async function POST(request: NextRequest) {
                 return NextResponse.json({ error: 'Invalid pricing configuration' }, { status: 400 })
             }
 
+            // --- Promo code ---
+            // From here `sellingPrice` is what the buyer pays before the fee, so the
+            // fee, the amount and the stored metadata all follow the discounted price,
+            // as settlement does.
+            let promoCodeUsed: string | undefined
+            let promoDiscount = 0
+            if (existingRef) {
+                // An OTP resubmit: the price was fixed when the payment started.
+                const { redemption, failed } = await getPromoByReference(db, String(existingRef))
+                if (failed) {
+                    return NextResponse.json({ error: 'Could not confirm your price. Please try again.' }, { status: 503 })
+                }
+                if (redemption && redemption.shop_id === shop.id && redemption.package_id === packageId) {
+                    promoDiscount = Number(redemption.discount)
+                }
+            } else if (body.promoCode) {
+                if (!isPromoSwitchOn(settings[PROMO_SWITCH_KEY])) return promoRejected('unavailable')
+                const quote = await quotePromo(db, {
+                    shopId: shop.id, ownerId: shop.owner_id, ownerRole,
+                    packageId, pkg, sellingPrice, code: body.promoCode,
+                })
+                if (quote.ok === false) return promoRejected(quote.reason)
+                promoDiscount = quote.discount
+                promoCodeUsed = quote.promo.code
+                promoToHold = { promoId: quote.promo.id, originalPrice: sellingPrice, discount: quote.discount }
+            }
+            if (promoDiscount > 0) {
+                sellingPrice = Math.round((sellingPrice - promoDiscount) * 100) / 100
+                profit = Math.round((profit - promoDiscount) * 100) / 100
+            }
+
             // --- Role-Aware Paystack Fee Resolution ---
             // Shared with lib/shop-order-processor.ts, which re-derives this figure at
             // settlement and rejects the order if it differs by more than five pesewas.
@@ -263,7 +322,10 @@ export async function POST(request: NextRequest) {
                 selling_price: sellingPrice,
                 cost_price: costPrice,
                 profit: profit,
-                paystack_fee: paystackFee // Keeping this key name for backward compatibility with downstream processing
+                paystack_fee: paystackFee, // Keeping this key name for backward compatibility with downstream processing
+                // For reading only. Settlement takes the discount from
+                // shop_promo_redemptions, never from metadata.
+                ...(promoDiscount > 0 ? { promo_code: promoCodeUsed, promo_discount: promoDiscount } : {}),
             }
         }
 
@@ -312,6 +374,18 @@ export async function POST(request: NextRequest) {
         }
 
         const shopRef = existingRef || `SHOP-${shop.id.slice(0, 8)}-${Date.now()}`
+
+        if (promoToHold) {
+            const held = await reservePromo(db, {
+                ...promoToHold,
+                reference: shopRef,
+                // The paying wallet when we know it; on Paystack's hosted page we do not.
+                phone: payerClean,
+                packageId,
+            })
+            if (held.ok === false) return promoRejected(held.reason)
+            hold.reference = shopRef
+        }
 
         // Full metadata used by both webhook paths
         const fullMetadata = {
@@ -533,6 +607,7 @@ export async function POST(request: NextRequest) {
             try {
                 const cachedIdem = await redis.get<{ ref: string }>(idemKey)
                 if (cachedIdem) {
+                    hold.resumed = true
                     return NextResponse.json({ success: true, gateway: 'moolre', reference: cachedIdem.ref, message: 'Payment prompt sent to your phone.' })
                 }
             } catch (e) {

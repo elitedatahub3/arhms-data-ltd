@@ -89,6 +89,8 @@ const rateLimiters = redis ? {
     // many unrelated customers behind one address, so this has to clear a whole
     // neighbourhood of shoppers, not one person's retries.
     shopInitialize: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, '1 m') }),
+    // Guests on shared carrier IPs, so roomy, but it is what stops code guessing.
+    shopPromoCheck: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, '1 m') }),
     shopVerifyOrder: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, '1 m') }),
     shopPricing: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, '1 m') }),
     shopWithdraw: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(3, '1 h') }),
@@ -393,6 +395,9 @@ export async function middleware(request: NextRequest) {
             identifier = authUser?.id ?? ip
         } else if (pathname === '/api/shop/initialize') {
             limiter = rateLimiters?.shopInitialize
+            identifier = ip
+        } else if (pathname === '/api/shop/promos/check') {
+            limiter = rateLimiters?.shopPromoCheck
             identifier = ip
         } else if (pathname === '/api/shop/afa/initialize') {
             // Guest AFA checkout writes applicant PII (name, ID number, DOB)
