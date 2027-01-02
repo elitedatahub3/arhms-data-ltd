@@ -86,6 +86,9 @@ export default function ShopPromosPage() {
     }
     const whatsapp = (p: Promo) => `https://wa.me/?text=${encodeURIComponent(
         `Get ${formatOff(p.discount_type, p.discount_value)} off your data bundle at ${shop.name}. Use code ${p.code}: ${link(p)}`)}`
+    // Codes customers can use now come first; each group stays newest first.
+    const rank = (p: Promo) => ({ live: 0, scheduled: 1, paused: 2, used_up: 3, ended: 3 })[promoState(p)]
+    const ordered = [...promos].sort((a, b) => rank(a) - rank(b))
     const total = promos.reduce((t, p) => ({ uses: t.uses + p.stats.uses, sales: t.sales + Number(p.stats.sales), discount: t.discount + Number(p.stats.discount) }), { uses: 0, sales: 0, discount: 0 })
 
     return (
@@ -120,13 +123,13 @@ export default function ShopPromosPage() {
                     </div>
                 </div>
             ) : (
-                <ul className="grid gap-x-6 gap-y-8 md:grid-cols-2">
-                    {promos.map((p) => {
+                <ul className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-2">
+                    {ordered.map((p) => {
                         const state = promoState(p)
                         const busy = busyId === p.id
                         const shareable = state === 'live' || state === 'scheduled'
                         return (
-                            <li key={p.id} className="space-y-3">
+                            <li key={p.id} className="min-w-0 space-y-3">
                                 <PromoVoucher shopName={shop.name} brandColor={shop.brandColor} code={p.code} type={p.discount_type} value={p.discount_value} note={promoNote(p)} muted={!shareable} reveal={p.id === newId} />
                                 <div className="flex items-baseline justify-between gap-3 px-1 text-sm">
                                     <span className="flex items-center gap-2 font-semibold"><span className={cn('h-2 w-2 rounded-full', STATE[state].dot)} />{STATE[state].label}</span>
@@ -135,18 +138,32 @@ export default function ShopPromosPage() {
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <Button asChild={shareable} disabled={!shareable} variant="outline" className="h-10 flex-1 gap-2">
-                                        {shareable ? <a href={whatsapp(p)} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" /> WhatsApp</a> : <span><MessageCircle className="h-4 w-4" /> WhatsApp</span>}
-                                    </Button>
-                                    <Button variant="outline" className="h-10 flex-1 gap-2" disabled={!shareable} onClick={() => copy(p)}><Copy className="h-4 w-4" /> Copy link</Button>
-                                    <Button variant="ghost" size="icon" aria-label={`Edit ${p.code}`} title="Edit" disabled={busy} onClick={() => setBuilder({ editing: p })}><Pencil className="h-4 w-4" /></Button>
-                                    {state !== 'ended' && state !== 'used_up' && (
-                                        <Button variant="ghost" size="icon" disabled={busy} title={p.is_active ? 'Pause' : 'Resume'} aria-label={`${p.is_active ? 'Pause' : 'Resume'} ${p.code}`}
-                                            onClick={() => act(p, { method: 'PATCH', body: JSON.stringify({ is_active: !p.is_active }) }, p.is_active ? `${p.code} paused` : `${p.code} resumed`)}>
-                                            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : p.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                                    {shareable ? (
+                                        <>
+                                            <Button asChild variant="outline" className="h-10 min-w-0 flex-1 gap-1.5 px-2">
+                                                <a href={whatsapp(p)} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4 shrink-0" /> WhatsApp</a>
+                                            </Button>
+                                            <Button variant="outline" className="h-10 min-w-0 flex-1 gap-1.5 px-2" onClick={() => copy(p)}><Copy className="h-4 w-4 shrink-0" /> Copy link</Button>
+                                            <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" aria-label={`Edit ${p.code}`} title="Edit" disabled={busy} onClick={() => setBuilder({ editing: p })}><Pencil className="h-4 w-4" /></Button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {state === 'paused' && (
+                                                <Button variant="outline" className="h-10 min-w-0 flex-1 gap-1.5" disabled={busy}
+                                                    onClick={() => act(p, { method: 'PATCH', body: JSON.stringify({ is_active: true }) }, `${p.code} resumed`)}>
+                                                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Resume
+                                                </Button>
+                                            )}
+                                            <Button variant="outline" className="h-10 min-w-0 flex-1 gap-1.5" disabled={busy} onClick={() => setBuilder({ editing: p })}><Pencil className="h-4 w-4" /> {state === 'paused' ? 'Edit' : 'Change dates or limits'}</Button>
+                                        </>
+                                    )}
+                                    {shareable && (
+                                        <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" disabled={busy} title="Pause" aria-label={`Pause ${p.code}`}
+                                            onClick={() => act(p, { method: 'PATCH', body: JSON.stringify({ is_active: false }) }, `${p.code} paused`)}>
+                                            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pause className="h-4 w-4" />}
                                         </Button>
                                     )}
-                                    {p.stats.uses === 0 && <Button variant="ghost" size="icon" title="Delete" aria-label={`Delete ${p.code}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button>}
+                                    {p.stats.uses === 0 && <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0" title="Delete" aria-label={`Delete ${p.code}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button>}
                                 </div>
                             </li>
                         )

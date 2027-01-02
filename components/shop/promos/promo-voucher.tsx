@@ -75,7 +75,7 @@ export function PromoVoucher({
                         color: '#0b1220',
                     }}
                 >
-                    <p className={cn('break-all font-heading font-black leading-tight', code.length > 9 ? 'text-xs' : code.length > 6 ? 'text-sm' : 'text-lg')}>
+                    <p className={cn('break-all font-heading font-black leading-tight', code.length > 12 ? 'text-[9px]' : code.length > 9 ? 'text-[11px]' : code.length > 6 ? 'text-sm' : 'text-lg')}>
                         {code || 'CODE'}
                     </p>
                     {reveal && <span aria-hidden className="promo-scratch absolute bottom-0 left-0 right-0 top-0" />}
