@@ -282,6 +282,11 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
     const [promoRejected, setPromoRejected] = useState<string | null>(null)
     // A discount belongs to the bundle it was checked on.
     const activePromo = isPromoEnabled && promo && promo.packageId === selectedPackage?.id ? promo : null
+    // A typed code that is not giving a discount. Nobody pays full price by surprise:
+    // the first tap on Pay says so, the second goes ahead.
+    const [fullPriceOk, setFullPriceOk] = useState<string | null>(null)
+    const unusedPromo = isPromoEnabled && promoCode && !activePromo && selectedPackage ? `${selectedPackage.id}:${promoCode}` : null
+    const payingFullPrice = !!unusedPromo && fullPriceOk === unusedPromo
     const dataPrice = activePromo ? activePromo.netPrice : selectedPackage?.selling_price ?? 0
 
     // Airtime State
@@ -850,6 +855,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
             }
             if (!payNetwork) { toast.error('Select the Mobile Money network to pay from'); return }
         }
+
+        if (unusedPromo && !payingFullPrice) { setFullPriceOk(unusedPromo); return }
 
         setLoading(true)
         try {
@@ -2539,8 +2546,27 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                             {selectedPackage.network} · {selectedPackage.size}
                                         </p>
                                     </div>
-                                    <p className="text-lg font-black tracking-tight shrink-0">{formatCurrency(selectedPackage.selling_price)}</p>
+                                    <p className="text-lg font-black tracking-tight shrink-0">
+                                        {activePromo && <s className="mr-2 text-sm font-semibold opacity-70">{formatCurrency(selectedPackage.selling_price)}</s>}
+                                        {formatCurrency(dataPrice)}
+                                    </p>
                                 </div>
+
+                                {/* Directly under the price it changes. Lower down, the pinned
+                                    payment bar hides it on most screens. */}
+                                {isPromoEnabled && (
+                                    <StorefrontPromo
+                                        key={selectedPackage.id}
+                                        shopSlug={shop.shop_slug}
+                                        packageId={selectedPackage.id}
+                                        code={promoCode}
+                                        onCodeChange={(c) => { setPromoCode(c); setPromoRejected(null) }}
+                                        applied={activePromo}
+                                        onApplied={setPromo}
+                                        rejected={promoRejected}
+                                        disabled={loading}
+                                    />
+                                )}
 
                                 {/* Beneficiary */}
                                 <div className="space-y-2">
@@ -2615,20 +2641,6 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     />
                                 </div>
 
-                                {isPromoEnabled && (
-                                    <StorefrontPromo
-                                        key={selectedPackage.id}
-                                        shopSlug={shop.shop_slug}
-                                        packageId={selectedPackage.id}
-                                        code={promoCode}
-                                        onCodeChange={(c) => { setPromoCode(c); setPromoRejected(null) }}
-                                        applied={activePromo}
-                                        onApplied={setPromo}
-                                        rejected={promoRejected}
-                                        disabled={loading}
-                                    />
-                                )}
-
                                 {/* The page-level banner sits behind this sheet, so repeat it here */}
                                 {errorMsg && (
                                     <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
@@ -2650,7 +2662,7 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                 a wrong number on a payment screen is worse than no number. The
                                 real figure comes from the gateway: the handset prompt for the
                                 prompt-based providers, the checkout page for Paystack. */}
-                            <div className="sticky bottom-0 border-t border-gray-100 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 px-5 pt-3 pb-4 safe-b space-y-3">
+                            <div className="sticky bottom-0 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 pt-3 pb-4 safe-b space-y-3">
                                 <dl className="space-y-1.5">
                                     <div className="flex items-center justify-between text-sm">
                                         <dt className="font-semibold text-gray-500 dark:text-gray-400">Bundle</dt>
@@ -2667,6 +2679,12 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     </div>
                                 </dl>
 
+                                {payingFullPrice && !loading && (
+                                    <p role="alert" className="rounded-sm bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                                        Code {promoCode} is not applied. Check it at the top, or pay the full price.
+                                    </p>
+                                )}
+
                                 <button
                                     onClick={() => handleBuyData()} disabled={loading}
                                     className="w-full py-4 rounded-md bg-[var(--brand-color)] text-white font-black text-lg flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand-color)]"
@@ -2674,8 +2692,8 @@ export default function ShopStorefront({ shop, packages, adminSettings, initialA
                                     {loading
                                         ? <><Loader2 className="w-5 h-5 animate-spin" /> {pollingRef ? 'Waiting for approval...' : 'Processing...'}</>
                                         : needsMomoDetails
-                                            ? <><Smartphone className="w-5 h-5" /> Pay {formatCurrency(dataPrice)}</>
-                                            : <><Smartphone className="w-5 h-5" /> Proceed to payment</>}
+                                            ? <><Smartphone className="w-5 h-5" /> Pay {payingFullPrice && 'full price '}{formatCurrency(dataPrice)}</>
+                                            : <><Smartphone className="w-5 h-5" /> {payingFullPrice ? 'Continue at full price' : 'Proceed to payment'}</>}
                                 </button>
 
                                 {pollingRef ? (

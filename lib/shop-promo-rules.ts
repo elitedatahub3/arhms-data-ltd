@@ -71,5 +71,5 @@ export const PROMO_MESSAGES: Record<PromoReason, string> = {
     wrong_package: 'This code does not work on this bundle. Try another bundle.',
     used_up: 'This code has been fully used.',
     customer_limit: 'You have already used this code.',
-    no_discount: 'This code does not work on this bundle. Try another bundle.',
+    no_discount: 'This code gives no discount on this bundle. Try another bundle.',
 }
